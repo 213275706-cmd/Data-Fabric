@@ -1,5 +1,5 @@
 import {accessDialog} from '/static/portal/data-access.js?v=4';
-export function research({api,esc,source}){
+export function research({api,esc,source,analysis=false}){
  const dialog=document.createElement('dialog');
  dialog.className='research-dialog';
  dialog.setAttribute('aria-label','科研沙箱');
@@ -7,6 +7,10 @@ export function research({api,esc,source}){
  document.body.append(dialog);
  dialog.addEventListener('close',()=>dialog.remove());
  dialog.querySelector('header button').onclick=()=>dialog.close();
+ if(analysis){
+  dialog.setAttribute('aria-label','复杂分析');
+  dialog.querySelector('strong').textContent='复杂分析';
+ }
  dialog.showModal();
  const main=dialog.querySelector('section'),alert=dialog.querySelector('[role=alert]');
  const get=s=>main.querySelector(s);
@@ -63,8 +67,10 @@ export function research({api,esc,source}){
  }
 
  function show(r){
+  if(!Object.keys(r.methods).length)throw new Error('当前权限和字段类型下没有可用的分析方法。');
   const options=fields=>fields.map(f=>`<option value="${esc(f)}">${esc(f)} · ${esc(r.types[f])}</option>`).join('');
   main.innerHTML=`<button class="button small" data-back>全部项目</button> ${r.can_token?'<button class="button small" data-token>签发计算令牌</button>':''}<h2>${esc(r.name)}</h2>
+  ${r.revision?'<p>L'+esc(String(r.level))+' · 使用科研沙箱分析本次交付的全部记录，只返回授权汇总。页面临时筛选不参与计算。</p>':''}
   <p>原交付共 ${r.rows} 行 · ${r.fields.length} 个字段 · 有效至 ${esc(expiry(r.expires))}</p>
   <label>可用分析方法<select name="method">${Object.entries(r.methods).map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></label>
   <div class="rs-fields"><label>字段 X<select name="x"></select></label><label>字段 Y<select name="y"></select></label></div>
@@ -99,7 +105,7 @@ export function research({api,esc,source}){
    clear();
    const spec={id:r.id,method:method.value,x:x.value,y:y.value};
    if(method.value==='classify')spec.rules=get('textarea').value;
-   const result=await call('run',spec);
+   const result=r.revision?await call('analysis-run',{...source,...spec,revision:r.revision,confirmed:true}):await call('run',spec);
    const table=result.table;
    const detail=table?`<div class="rs-table"><table><thead><tr>${table.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead>
     <tbody>${table.rows.map(row=>`<tr>${row.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>${table.rows.length?'':'<p>没有可提取的关键词。</p>'}</div>`:'';
@@ -112,6 +118,7 @@ export function research({api,esc,source}){
    });
   });
  }
+ if(analysis)return task(async()=>show(await call('analysis-options',source)));
  if(!source)return task(list);
  main.innerHTML=`<h2>创建科研项目</h2><p>使用原交付的全部行，不应用页面上的临时筛选。只保存引用，不复制明细或延长授权。</p><label>项目名称<input maxlength="60" required placeholder="例如 随访指标分析"></label><button class="button primary" data-create>保存并选择分析方法</button>`;
  get('[data-create]').onclick=()=>task(async()=>show(await call('save',{...source,name:get('input').value})));

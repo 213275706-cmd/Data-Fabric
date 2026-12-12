@@ -109,6 +109,7 @@ def create_app(control_root=None,start_runtime=True,simulate=None,identity=None)
     app.state.runtime=runtime
     app.state.accounts=AccountStore(root/'security'/'accounts.sqlite3')
     runtime.account_store=app.state.accounts
+    runtime.execution.security.accounts=runtime.account_store
     app.state.identity=identity or LocalDemoIdentity()
     from api.result_downloads import create_router as file_router
     from execution.result_downloads import DOWNLOAD_PREFIX, TOKEN_PATTERN

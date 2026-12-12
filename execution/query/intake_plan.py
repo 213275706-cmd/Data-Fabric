@@ -1,6 +1,6 @@
 """Build a fixed, non-executing plan from a human-confirmed intake specification."""
 from platform_core.storage import DomainError
-from execution.security.output_policy import field_classification, name_classification
+from execution.security.output_policy import supported_identifier, field_classification, name_classification
 
 
 def _where_terms(expression):
@@ -202,8 +202,8 @@ def field_query_shape(sql, catalog_store, approved_resource_ids=()):
         if not output_field:
             raise DomainError('输出字段不在已确认的目录表中',409)
         if name_classification(output_field.get('name',''))=='identifier':
-            if str(output_field.get('name','')).casefold()!='patient_id' or field_classification(output_field)!='identifier':
-                raise DomainError('仅支持通过逐方案批准输出目录中的patient_id',403)
+            if not supported_identifier(output_field.get('name')) or field_classification(output_field)!='identifier':
+                raise DomainError('该标识字段未开放原值交付，请改用获准的患者编号或姓名字段',403)
         elif field_classification(output_field) not in ('public','internal','health'):
             raise DomainError('输出字段分类尚未确认或当前不允许直接交付',403)
         output_fields.append(output_field)

@@ -1,6 +1,6 @@
 """Compile the user workbench's explicit, bounded SELECT into catalog bindings."""
 from platform_core.storage import DomainError
-from execution.security.output_policy import field_classification, name_classification
+from execution.security.output_policy import supported_identifier, field_classification, name_classification
 from management.intake.calculations import (person_identifier, summary_count_kind, SUMMARY_SCOPES,
     validate_summary_scope)
 from management.catalog.query_links import MAX_JOIN_TABLES, executable_links, describe_links
@@ -142,7 +142,7 @@ def professional_shape(sql, store, *, complete_dataset=False):
         classification = field_classification(field)
         if classification not in ('public', 'internal', 'health', 'identifier'):
             raise DomainError('字段交付分类待管理员确认：' + definitions[field['id']]['label'])
-        if name_classification(field['name']) == 'identifier' and field['name'].casefold() != 'patient_id':
+        if name_classification(field['name']) == 'identifier' and not supported_identifier(field['name']):
             raise DomainError('当前不支持直接交付该个人标识字段：' + definitions[field['id']]['label'])
     where = tree.args.get('where')
     if not where and not calculation:

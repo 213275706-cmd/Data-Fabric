@@ -71,7 +71,13 @@ def handle(runtime, principal, action, body, *, scoped_ref=None):
     if action == 'list':
         return {'items':[{'id':r['id'],'name':r['name'],'expires':r['expires']}
                          for r in store.list(KIND) if r['owner']==owner and not r.get('archived')]}
-    if scoped_ref is not None and action in ('open','run'):
+    direct = action in ('analysis-options','analysis-run')
+    if direct:
+        if action=='analysis-run' and body.get('confirmed') is not True:
+            raise DomainError('请先确认分析方法和字段')
+        ref={'owner':owner,'flow':body.get('flow'),'delivery':body.get('delivery'),
+             'name':'复杂分析 · 受控沙箱','id':None}
+    elif scoped_ref is not None and action in ('open','run'):
         ref=scoped_ref
     elif action == 'save':
         name = body.get('name')
@@ -98,6 +104,8 @@ def handle(runtime, principal, action, body, *, scoped_ref=None):
     fields = {name:i for i,name in enumerate(result['columns'])}
     types, options = capabilities(result,rules,METHODS)
     receipt = ctx.delivery['receipt']
+    if direct:
+        ref.update(expires=receipt['expires_at'],digest=receipt['result_digest'])
     if action=='save':
         ref.update(expires=receipt['expires_at'], digest=receipt['result_digest'])
         ref = store.save(KIND,new_id('RS'),ref,0,owner,'保存科研引用')
@@ -116,6 +124,20 @@ def handle(runtime, principal, action, body, *, scoped_ref=None):
     if 'compute' not in rights:options={k:v for k,v in options.items() if k=='regression'}
     channels={k:v and k in rights for k,v in switches(runtime.management.store,grade).items()}
     can_export = channels['download'] and grade<3 and download_permissions(ctx.plan,principal)['can_download']
+    if direct:
+        from execution.delivery import digest
+        revision=digest([owner,ref['flow'],ref['delivery'],ref['digest'],grade,options])
+        if action=='analysis-run':
+            if body.get('revision')!=revision:
+                raise DomainError('交付或授权已变化，请重新打开复杂分析',409)
+            action='run'
+    if direct and action=='analysis-options':
+        if not options:
+            raise DomainError('当前授权和字段类型下没有可用的沙箱方法，请调整查询字段或申请专项使用',403)
+        return {'name':ref['name'],'fields':list(fields),'rows':len(result['rows']),
+                'expires':ref['expires'],'methods':{k:METHODS[k] for k in options},
+                'types':types,'options':options,'revision':revision,'level':grade,
+                'can_token':False,'can_export':False}
     if action in ('save','open'):
         return {'id':ref['id'],'name':ref['name'],'fields':list(fields),'rows':len(result['rows']),
                 'expires':ref['expires'],'methods':{k:METHODS[k] for k in options},
@@ -144,5 +166,7 @@ def handle(runtime, principal, action, body, *, scoped_ref=None):
     if decide(runtime,ctx.plan)['level']!=grade or (action=='export' and not switches(runtime.management.store,grade)['download']):
         raise DomainError('交付策略已变化，请刷新项目后重试',409)
     spec = {'project':ref['id'],'method':method,'x':x,'y':y,'action':action}
+    if direct:
+        spec.update(flow=ref['flow'],delivery=ref['delivery'])
     store.save('research_run',new_id('RUN'),spec,0,owner,'科研分析' if action=='run' else '科研成果导出')
     return {**spec,'label':METHODS[method],**output}

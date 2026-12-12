@@ -85,6 +85,17 @@ def account_qr_download_allowed(runtime, plan, grant, principal):
     return bool(fields) and all(store.require('object', oid)['source_id'] in demo_sources for oid in fields)
 
 
+def private_name_download(runtime, plan, grant, principal):
+    """Reuse the private demo export scope, without enabling sharing or token access."""
+    from platform_core.resource_acl import verified_admin
+    from execution.security.output_policy import output_authorization_requirements
+    required = output_authorization_requirements(plan)
+    if not required or not any(f['output_name'] == 'name' for f in required['identifier'].values()):
+        return False
+    return (verified_admin(runtime, principal)
+            and account_qr_download_allowed(runtime, plan, grant, principal))
+
+
 def _token_digest(token):
     return hashlib.sha256(token.encode('ascii')).hexdigest()
 
@@ -135,6 +146,8 @@ def read_download(runtime, flow_id, delivery_id, principal, *, anonymous=False, 
     if anonymous and grade['level']==1 and (policy_for(plan) or {}).get('origin')=='catalog':
         permissions['can_share']=permissions['can_download'] and not flow.get('dataset_service')
     permitted = permissions['can_share' if anonymous else 'can_download']
+    if not permitted and not anonymous and not account_qr:
+        permitted = private_name_download(runtime, plan, external.store.require('grant', flow['grant_id']), principal)
     if not permitted and account_qr:
         grant = external.store.require('grant', flow['grant_id'])
         permitted = account_qr_download_allowed(runtime, plan, grant, principal)

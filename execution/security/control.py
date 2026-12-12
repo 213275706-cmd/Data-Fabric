@@ -26,6 +26,8 @@ class Security:
         requirements=output_authorization_requirements(plan)
         if requirements is None:
             raise DomainError('方案包含不支持的健康信息输出，不能登记授权',403)
+        from execution.security.identity_access import check_identity
+        check_identity(self,requirements,body['subject'])
         health_fields=requirements['health'];identifier_fields=requirements['identifier']
         def validate_approval(required,supplied,label):
             if not required:return None
@@ -142,6 +144,8 @@ class Security:
                 requirements=output_authorization_requirements(plan)
                 if requirements is None:
                     raise DomainError('方案包含不支持的健康信息输出，拒绝执行',403)
+                from execution.security.identity_access import check_identity
+                check_identity(self,requirements,actor)
                 def verify_approval(required,consent_key,actor_key,label):
                     if not required:return
                     consent=grant.get(consent_key) or {}

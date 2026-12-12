@@ -5,7 +5,7 @@ import re
 
 from contracts.execution.constraints import ANALYSIS_MEASURES
 from contracts.execution.filters import OPERATORS, filter_values
-from execution.security.output_policy import field_type, name_classification
+from execution.security.output_policy import supported_identifier, field_type, name_classification
 from management.intake.calculations import SUMMARY_SCOPES
 from management.intake.field_references import person_name_field, person_name_recommendation
 from platform_core.storage import DomainError
@@ -76,7 +76,7 @@ def fields_for(catalog, shape):
             'options': scope if field['id'] in scope_fields else None,
             'returnable': (field['classification'] in ('public', 'internal', 'health', 'identifier')
                            and (name_classification(field['name']) != 'identifier'
-                                or field['name'].casefold() == 'patient_id')),
+                                or supported_identifier(field['name']))),
         }
         for table in catalog for field in table['fields'] if field['status'] == 'confirmed'
     }
