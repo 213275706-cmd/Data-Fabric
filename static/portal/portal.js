@@ -721,7 +721,7 @@ function skillPlan(f){
  if(!f.skill)return '';
  const shape=f.professional_preview;
  const groups=f.skill_summary?.groups||[];
- const status=f.query_mode==='metadata_skill'?'已核对':f.skill.id==='dataset-quality'&&f.state==='query_completed'?'明细已获取':
+ const status=f.query_mode==='metadata_skill'?'已核对':['dataset-quality','analysis-flow'].includes(f.skill.id)&&f.state==='query_completed'?'明细已获取':
   ['query_completed','query_failed','query_queued','query_running'].includes(f.state)?states[f.state]:'待执行';
  const elapsed=f.skill_execution?.elapsed_ms;
  const steps=f.query_mode==='metadata_skill'?f.skill.steps:shape?[
@@ -1292,7 +1292,8 @@ function renderResult(){
     ${delivery.can_download===true?`<button id="export-result" class="button small" title="下载本次授权交付的结果">${icon('download')}下载 XLSX</button>`:''}
     ${flow.custom_service?.trial&&flow.created_by===currentAccess().principal?.id?'<button id="save-custom-service" class="button primary">保存自定义服务</button>':''}
     ${delivery.can_research&&delivery.grading?.channels.sandbox?'<button id="research-create" class="button small">加入科研沙箱</button>':''}
-    <button id="open-result-cleaning"  type="button" class="button small"${hasCleaning?'':' disabled aria-describedby="dataset-quality-note"'}>数据清洗</button>
+    ${hasQuality&&delivery.can_research&&delivery.grading?.level<=2&&delivery.grading?.channels.sandbox?'<button id="open-analysis" class="button small">复杂分析</button>':''}
+    <button id="open-result-cleaning"   type="button" class="button small"${hasCleaning?'':' disabled aria-describedby="dataset-quality-note"'}>数据清洗</button>
     <button id="open-dataset-quality" type="button" class="button small${hasQuality&&flow.skill?.id==='dataset-quality'?' primary':''}"${hasQuality?'':' disabled aria-describedby="dataset-quality-note"'}>构建高质量数据集</button>
     ${canDownloadCode?downloadCodeButton('result-code'):''}
    </div></div>
@@ -1475,6 +1476,16 @@ function renderResult(){
    qr:canDownloadCode?id=>openResultCode(null,'quality',id):null});
  };
  if(hasQuality&&flow.skill?.id==='dataset-quality')void buildQuality().catch(()=>{});
+ button('open-analysis',async()=>{
+  const {openAnalysis}=await import('./analysis.js?v=0.1.125');
+  let provider=flow.ai_provider;
+  try{provider=provider||localStorage.getItem('mf.ai.provider')||undefined;}catch{}
+  await openAnalysis((action,body)=>queryAction(currentFlowId,'analysis/'+action,{...body,delivery_id:currentDeliveryId}),esc,provider,delivery.can_download===true,flow.skill?.id==='analysis-flow'?flow.request_text:'');
+ });
+ if(flow.skill?.id==='analysis-flow'&&$('#open-analysis')&&!sessionStorage.getItem('analysis-open-'+currentDeliveryId)){
+  sessionStorage.setItem('analysis-open-'+currentDeliveryId,'1');
+  setTimeout(()=>{if(delivery?.delivery_id===currentDeliveryId)$('#open-analysis')?.click();},0);
+ }
  button('open-result-cleaning',()=>hasQuality?openQuality('manual'):legacyCleaning());
  button('open-dataset-quality',()=>openQuality('auto'));
  button('export-result',()=>downloadResultFile(flow.id,delivery.delivery_id));

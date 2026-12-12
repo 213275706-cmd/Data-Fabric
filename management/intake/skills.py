@@ -11,6 +11,13 @@ from execution.dataset_quality import SKILL_ID as DATASET_QUALITY_SKILL
 from platform_core.storage import DomainError
 
 SKILLS = {
+    'analysis-flow': (
+        '复杂分析',
+        '获取分析所需的明细，按目标组合清洗、统计、时序、建模和优化步骤，核对后运行。',
+        '先确定取数范围和所需原始明细列。分析步骤留在结果页处理，保留必要的分组、时间、特征和目标字段。'
+        '不得用单值统计替代明细，不补造字段。无法满足取数要求时说明缺口。',
+        ('确认取数范围','获取明细','规划处理步骤','核对并执行分析'),
+    ),
     DATASET_QUALITY_SKILL: (
         '高质量数据集构建',
         '按用途与数据类型体检、配置修补、复验并交付带追溯信息的数据集版本。',

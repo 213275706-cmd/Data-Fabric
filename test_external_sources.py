@@ -1,7 +1,7 @@
 import io
 import unittest
-from unittest.mock import patch
-from external_sources import (LogicalSession, SourceError, parse_csv, parse_excel,
+from unittest.mock import MagicMock, patch
+from external_sources import (LogicalSession, SourceError, fetch, parse_csv, parse_excel,
                               github_url, box_url, safe_column_names, list_directory)
 
 CSV = b'passengerid,name,sex,age,survived,pclass,fare\n1,A,female,24,1,1,30\n2,B,male,,0,3,8\n'
@@ -55,6 +55,46 @@ class ExternalSourcesTest(unittest.TestCase):
         with self.assertRaises(SourceError):box_url('../secret')
         with self.assertRaises(SourceError):box_url('%2e%2e/secret')
         self.assertEqual(safe_column_names(['A','a',''],3),['A','a_2','column_3'])
+
+    def test_github_fallback_after_raw_body_timeout(self):
+        import requests
+        raw = MagicMock()
+        raw.__enter__.return_value.status_code = 200
+        raw.__enter__.return_value.iter_content.side_effect = requests.exceptions.ConnectionError()
+        contents = MagicMock()
+        contents.__enter__.return_value.status_code = 200
+        contents.__enter__.return_value.headers = {'Content-Type': 'application/vnd.github.raw+json; charset=utf-8'}
+        contents.__enter__.return_value.iter_content.return_value = [CSV]
+        commit = 'a' * 40
+        url = f'https://raw.githubusercontent.com/a/b/{commit}/records/data.csv'
+        with patch('requests.request', side_effect=[raw, contents]) as request:
+            self.assertEqual(fetch(url), CSV)
+        first, fallback = request.call_args_list
+        self.assertEqual(first.args, ('GET', url))
+        self.assertEqual(fallback.args, ('GET', f'https://api.github.com/repos/a/b/contents/records/data.csv?ref={commit}'))
+        self.assertEqual(fallback.kwargs['headers']['Accept'], 'application/vnd.github.raw+json')
+        self.assertIsNone(fallback.kwargs['auth'])
+        self.assertFalse(fallback.kwargs['allow_redirects'])
+        self.assertEqual(first.kwargs['verify'], fallback.kwargs['verify'])
+
+    def test_github_fallback_preserves_branch_cache_key_and_checks_response(self):
+        import requests
+        contents = MagicMock()
+        contents.__enter__.return_value.status_code = 200
+        contents.__enter__.return_value.headers = {'Content-Type': 'application/json'}
+        url = 'https://raw.githubusercontent.com/a/b/main/data.json?t=123'
+        with patch('requests.request', side_effect=[requests.exceptions.Timeout(), contents]) as request:
+            with self.assertRaisesRegex(SourceError, '未返回原始文件'):
+                fetch(url)
+        self.assertEqual(request.call_args.args, ('GET', 'https://api.github.com/repos/a/b/contents/data.json?ref=main&t=123'))
+
+    def test_github_fallback_does_not_guess_a_ref_from_nested_branch_path(self):
+        import requests
+        url = 'https://raw.githubusercontent.com/a/b/feature/reports/data.csv'
+        with patch('requests.request', side_effect=requests.exceptions.Timeout()) as request:
+            with self.assertRaisesRegex(SourceError, '读取超时'):
+                fetch(url)
+        request.assert_called_once()
 
     def test_webdav_listing(self):
         xml=b'<d:multistatus xmlns:d="DAV:"><d:response><d:href>/seafdav/</d:href></d:response><d:response><d:href>/seafdav/demo/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response></d:multistatus>'
