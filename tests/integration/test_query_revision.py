@@ -80,6 +80,11 @@ class QueryRevisionTest(unittest.TestCase):
         stale=self.client.post(path+'/revision',json=payload,headers=ADMIN)
         self.assertEqual(stale.status_code,409)
         self.assertEqual(self.client.get(path+'/revision',headers={'X-Demo-Role':'requester'}).status_code,403)
+        # This test checks detailed delivery. A role header alone cannot authorize L5 data.
+        admin={'id':'demo-platform','role':'platform','level':5,'enabled':True}
+        account=patch.object(self.runtime.account_store,'account',return_value=admin)
+        account.start()
+        self.addCleanup(account.stop)
         original=self.execute(revised)
         self.assertEqual(original['result']['rows'],[['外科','P002']])
 

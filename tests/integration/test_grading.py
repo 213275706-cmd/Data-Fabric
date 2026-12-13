@@ -27,6 +27,13 @@ class GradeTest(unittest.TestCase):
         self.assertFalse(data['result']['rows'])
         self.assertTrue(data['can_research'])
         self.assertEqual(data['overview']['preview'][0],['•••','•••'])
+        analysis_url='/api/portal/research/analysis-'
+        opts=self.post(analysis_url+'options',b)
+        self.assertNotIn('frequency',opts['methods'])
+        spec={**b,'revision':opts['revision'],'method':'summary','x':'value','confirmed':True}
+        self.assertEqual(self.post(analysis_url+'run',spec)['metrics']['有效行数'],4)
+        for change in ({'confirmed':False},{'method':'frequency'},{'revision':'old'}):
+            self.assertGreaterEqual(self.client.post(analysis_url+'run',json={**spec,**change},headers={'X-Demo-Role':'platform'}).status_code,400)
         project=self.post('/api/portal/research/save',{**b,'name':'研究'})
         self.assertFalse(project['can_export'])
         self.assertNotIn('frequency',project['methods'])
@@ -36,6 +43,13 @@ class GradeTest(unittest.TestCase):
         set_grade(4)
         self.assertNotIn('preview',self.post(path+'/result',{})['overview'])
         set_grade(5)
+        self.assertEqual(self.client.post(analysis_url+'run',json=spec,headers={'X-Demo-Role':'platform'}).status_code,403)
+        admin={'id':d['flow']['created_by'],'role':'platform','level':5}
+        with patch.object(self.runtime.account_store,'account',return_value=admin), patch.object(self.app.state.identity,'principal',return_value=admin):
+            opts=self.post(analysis_url+'options',b)
+            self.assertEqual(opts['level'],5)
+            self.assertFalse(opts['can_export'])
+            self.assertEqual(self.post(analysis_url+'run',{**spec,'revision':opts['revision']})['metrics']['有效行数'],4)
         self.assertIsNone(self.post(path+'/result',{})['overview']['rows'])
         self.assertEqual(self.client.post('/api/portal/research/open',json={'id':project['id']},headers={'X-Demo-Role':'platform'}).status_code,403)
         req=self.post(self.base+'request',{**b,'reason':'测试用途'})

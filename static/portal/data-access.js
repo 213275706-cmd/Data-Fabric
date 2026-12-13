@@ -133,15 +133,16 @@ export function accessDialog({api,esc,source,mode,project,countAvailable=false})
  });
 }
 
-export function overview({host,delivery,flow,api,esc,research}){
+export function overview({host,delivery,flow,api,esc,research,analyze}){
  const g=delivery.grading,o=delivery.overview,source={flow:flow.id,delivery:delivery.delivery_id};
  host.innerHTML=`<section class="panel result-panel"><div class="result-head"><h2>数据集总览</h2><strong class="dg-tag dg-${g.level}">L${g.level} · ${esc(g.label)}</strong></div>
  <p>${esc(g.reasons.join(' · ')||g.route)}。当前交付不显示原始明细。</p>
  <div class="dg-stats">${o.rows===null?'':`<div><b>${o.rows}</b>记录数</div>`}<div><b>${o.fields.length}</b>字段数</div>${o.completeness===null?'':`<div><b>${o.completeness}%</b>非空单元格</div>`}</div>
  <p>来源 ${esc(g.sources.join('、')||'已登记服务')} · 有效至 ${esc(date(delivery.expires_at))}</p>
  <details class="details"><summary>字段结构${o.preview?'与掩码预览':''}</summary><div style="overflow:auto"><table><thead><tr><th>字段</th><th>类型</th><th>缺失数</th>${(o.preview||[]).map((_,i)=>`<th>样例 ${i+1}</th>`).join('')}</tr></thead><tbody>${o.schema.map((v,i)=>`<tr><td>${esc(v.name)}</td><td>${esc(v.type)}</td><td>${v.missing??'—'}</td>${(o.preview||[]).map(row=>`<td>${esc(row[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>
- <div class="actions">${delivery.can_research?'<button class="button primary" data-research>加入科研沙箱</button>':''}${g.channels.qr?'<button class="button" data-code>访问二维码</button>':''}<button class="button" data-request>申请专项使用</button></div>
+ <div class="actions">${delivery.can_research?'<button class="button primary" data-research>加入科研沙箱</button>':''}<button class="button" id="open-analysis">复杂分析</button>${g.channels.qr?'<button class="button" data-code>访问二维码</button>':''}<button class="button" data-request>申请专项使用</button></div>
  <p>${delivery.can_research?(g.channels.token?'保存项目后，可在沙箱中签发统计或模型令牌。':'可在沙箱内运行已授权的分析。'):'可提交用途和所需服务，由管理员复核。'}</p></section>`;
+ host.querySelector('#open-analysis').onclick=analyze;
  host.querySelector('[data-research]')?.addEventListener('click',()=>research({api,esc,source}));
  host.querySelector('[data-code]')?.addEventListener('click',()=>accessDialog({api,esc,source,mode:'qr'}));
  host.querySelector('[data-request]').onclick=()=>accessDialog({api,esc,source,mode:'request',countAvailable:g.source_count});

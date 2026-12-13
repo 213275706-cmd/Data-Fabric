@@ -24,8 +24,8 @@ def dispatch(request):
             proc = subprocess.run(
                 [sys.executable, '-I', '-B', str(Path(__file__).resolve())],
                 input=json.dumps(request, allow_nan=False).encode(), stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL, timeout=12, check=True, cwd=work,
-                env={**env, 'TEMP': work, 'TMP': work, 'TMPDIR': work},
+                stderr=subprocess.DEVNULL, timeout=45 if request[0]=="analysis" else 12, check=True, cwd=work,
+                env={**env, 'OPENBLAS_NUM_THREADS':'1', 'OMP_NUM_THREADS':'1', 'MKL_NUM_THREADS':'1', 'TEMP': work, 'TMP': work, 'TMPDIR': work},
                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         reply = json.loads(proc.stdout)
         if 'error' in reply:
@@ -38,6 +38,9 @@ def dispatch(request):
 def run(kind, paths, params, minimum, service):
     if type(minimum) is not int or minimum < 0:
         raise DomainError('统计参数无效')
+    if kind == 'analysis' and not paths:
+        from execution.analysis_ops import execute
+        return execute(**params)
     if kind == 'research' and not paths:
         from execution.research import analyze
         return analyze(**params)

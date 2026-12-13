@@ -5,3 +5,10 @@ tzdata>=2024.1
 
 # Desktop edition: cloud directory and virtual table dependencies
 -r requirements-external.txt
+
+# Analysis worker
+pandas>=2.2,<4
+scipy>=1.11,<2
+scikit-learn>=1.4,<2
+networkx>=3,<4
+Pillow>=10,<14

@@ -51,6 +51,10 @@ METADATA_VALUES = {
 }
 
 
+def supported_identifier(name):
+    return name in ('patient_id', 'name')
+
+
 def name_classification(name):
     key = re.sub(r'[\W_]+', '', normalized(name))
     if key in IDENTIFIER_NAMES:
@@ -221,7 +225,7 @@ def _reviewed_clinical_transform(output_name, rule, source):
 
 
 def output_authorization_requirements(plan):
-    """Return exact health and raw patient-ID fields requiring platform approval."""
+    """Return exact health and identity fields requiring explicit authorization."""
     policy = policy_for(plan)
     if not isinstance(policy, dict) or policy.get('origin') != 'catalog':
         return {'health':{},'identifier':{}}
@@ -248,7 +252,7 @@ def output_authorization_requirements(plan):
             return None
         requirement={'field_id':field_id,'field_name':source['name'],
                      'output_name':output_name,'type':rule.get('type')}
-        if (classification=='identifier' and output_name=='patient_id'
+        if (classification=='identifier' and supported_identifier(output_name)
                 and field_classification(source)=='identifier'
                 and rule.get('type') in ('string','integer')):
             identifiers[field_id]=requirement
@@ -284,10 +288,10 @@ def _safe_column(name, rule, origin, authorized_health_fields=(), authorized_ide
     if not isinstance(sources, list) or any(not isinstance(source, dict) for source in sources):
         return False
     if classification=='identifier':
-        return (origin=='catalog' and name=='patient_id' and rule.get('type') in ('string','integer')
+        return (origin=='catalog' and supported_identifier(name) and rule.get('type') in ('string','integer')
                 and rule.get('transform') is None and len(sources)==1
                 and sources[0].get('id') in authorized_identifier_fields
-                and sources[0].get('name')=='patient_id'
+                and sources[0].get('name')==name
                 and field_classification(sources[0])=='identifier')
     if name_classification(name)=='identifier':return False
     if classification == 'pseudonymized':

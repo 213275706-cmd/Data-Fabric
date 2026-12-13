@@ -9,10 +9,12 @@ import threading
 import time
 import zipfile
 from datetime import datetime, timezone
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote, urlencode, urlsplit
 from xml.etree import ElementTree as ET
 
-DEFAULT_GITHUB = 'https://raw.githubusercontent.com/neondatabase/postgres-sample-dbs/main/titanic.csv'
+GITHUB_RAW = 'https://raw.githubusercontent.com/'
+GITHUB_FILE_MEDIA = 'application/vnd.github.raw+json'
+DEFAULT_GITHUB = GITHUB_RAW + 'neondatabase/postgres-sample-dbs/main/titanic.csv'
 BOX_BASE = 'https://box.nju.edu.cn/seafdav/'
 DEFAULT_EXCEL = '2021CESAI报告数据汇总/省市、部委数据（微信、双微指数）(1).xlsx'
 MAX_BYTES = 20 * 1024 * 1024
@@ -26,6 +28,10 @@ class SourceError(ValueError):
 
 
 class SourceReadUnavailable(SourceError):
+    pass
+
+
+class _SourceCertificateError(SourceError):
     pass
 
 
@@ -68,7 +74,7 @@ def github_url(value):
         raise SourceError('仅支持 github.com 文件地址或 raw.githubusercontent.com。')
     if len(parts) < 4 or any(p in ('', '.', '..') for p in parts) or PurePosixPath(parts[-1]).suffix.lower().lstrip('.') not in SUPPORTED_FORMATS | {'rar', 'zip'}:
         raise SourceError('请指定支持格式的具体文件：CSV、XLS、XLSX、JSON、JSONL、NDJSON、TSV、TXT、Parquet、RAR、ZIP。')
-    return 'https://raw.githubusercontent.com/' + quote('/'.join(parts), safe='/')
+    return GITHUB_RAW + quote('/'.join(parts), safe='/')
 
 
 def box_url(path):
@@ -78,24 +84,62 @@ def box_url(path):
     return BOX_BASE + quote(path, safe='/')
 
 
+def _github_contents_url(raw_url):
+    parsed = urlsplit(raw_url)
+    parts = unquote(parsed.path).strip('/').split('/')
+    if len(parts) < 4 or any(part in ('', '.', '..') for part in parts):
+        return None
+    owner, repo, ref, *file_parts = parts
+    # A branch name can contain slashes. A nested path is unambiguous
+    # here only when the reader has already pinned it to a commit.
+    if len(file_parts) > 1 and not re.fullmatch(r'[a-f0-9]{40}', ref):
+        return None
+    path = '/'.join(quote(segment, safe='') for segment in (owner, repo))
+    file_path = '/'.join(quote(segment, safe='') for segment in file_parts)
+    query = {'ref': ref}
+    if re.fullmatch(r't=[0-9]+', parsed.query):
+        query['t'] = parsed.query[2:]
+    return f'https://api.github.com/repos/{path}/contents/{file_path}?{urlencode(query)}'
+
+
 def fetch(url, method='GET', username='', token='', body=None):
+    contents_url = None
+    if url.startswith(GITHUB_RAW) and method == 'GET' and not (username or token or body):
+        contents_url = _github_contents_url(url)
+    if not contents_url:
+        return _fetch(url, method, username, token, body)
+
+    try:
+        return _fetch(url, method, username, token, body, timeout=(4, 5))
+    except (SourceReadUnavailable, _SourceCertificateError):
+        try:
+            return _fetch(contents_url, method, '', '', None, github_content=True, timeout=(5, 10))
+        except SourceReadUnavailable as exc:
+            raise SourceReadUnavailable(f'GitHub 原始文件暂不可用，官方内容接口也未能读取。{exc}') from None
+
+
+def _fetch(url, method, username, token, body, *, github_content=False, timeout=(10, 40)):
     _, requests, _, certifi = dependencies()
     if url.startswith(BOX_BASE) and (not username.strip() or not token):
         raise SourceError('请输入南大云盘 WebDAV 用户名和令牌。')
-    headers = {'Accept': 'application/octet-stream'}
+    headers = {'Accept': GITHUB_FILE_MEDIA if github_content else 'application/octet-stream'}
     if method == 'PROPFIND':
         headers.update({'Depth': '1', 'Content-Type': 'application/xml'})
     auth = (username.strip(), token) if url.startswith(BOX_BASE) else None
     try:
         with requests.request(method, url, auth=auth, headers=headers, data=body,
-                              verify=certifi.where(), timeout=(10, 40),
+                              verify=certifi.where(), timeout=timeout,
                               allow_redirects=False, stream=True) as response:
             expected = 207 if method == 'PROPFIND' else 200
             if response.status_code != expected:
+                if github_content and response.status_code == 403 and response.headers.get('X-RateLimit-Remaining') == '0':
+                    raise SourceReadUnavailable('GitHub 官方内容接口已达到匿名访问限额。')
                 if response.status_code == 429 or response.status_code >= 500:
                     raise SourceReadUnavailable(f'公开来源暂不可用（HTTP {response.status_code}）')
                 hints = {401:'认证失败，请检查 WebDAV 用户名和令牌', 403:'无访问权限或源端限制', 404:'文件或目录不存在'}
                 raise SourceError(hints.get(response.status_code, f'源端返回 HTTP {response.status_code}；不跟随重定向'))
+            if github_content and response.headers.get('Content-Type', '').partition(';')[0].strip().lower() != GITHUB_FILE_MEDIA:
+                raise SourceError('GitHub 官方内容接口未返回原始文件。')
             chunks, size = [], 0
             started = time.monotonic()
             for chunk in response.iter_content(65536):
@@ -107,7 +151,7 @@ def fetch(url, method='GET', username='', token='', body=None):
                 chunks.append(chunk)
             return b''.join(chunks)
     except requests.exceptions.SSLError:
-        raise SourceError('远程证书校验失败，请核对证书与访问地址。') from None
+        raise _SourceCertificateError('远程证书校验失败，请核对证书与访问地址。') from None
     except (requests.exceptions.ConnectionError,requests.exceptions.Timeout):
         raise SourceReadUnavailable('远程连接失败或读取超时。') from None
     except requests.RequestException:

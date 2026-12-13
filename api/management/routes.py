@@ -1225,6 +1225,9 @@ def create_router(runtime,identity):
                     'can_download':False,'can_share':False,'can_qr_download':False,
                     'can_clean':False,'can_build_dataset':False,'expires_at':delivery['receipt']['expires_at']}
         permissions=download_permissions(plan,user)
+        from execution.result_downloads import private_name_download
+        if private_name_download(runtime,plan,grant,user):
+            permissions.update(can_download=True,can_share=False)
         if grade['level']!=1:
             permissions['can_share']=False
         elif (plan.get('output_policy') or {}).get('origin')=='catalog' and permissions['can_download']:

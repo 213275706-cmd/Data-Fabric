@@ -768,6 +768,12 @@ def create_router(runtime, identity):
         result=handle(runtime,user(request,'delivery.read'),action,body)
         return JSONResponse(result,headers={'Cache-Control':'no-store'})
 
+    @router.post('/queries/{flow_id}/analysis/{action}')
+    def analyze_delivery(flow_id:str, action:str, body:dict, request:Request):
+        from execution.analysis_flow import handle
+        result=handle(runtime,user(request,'delivery.read'),flow_id,action,body)
+        return JSONResponse(result,headers={'Cache-Control':'no-store'})
+
     @router.post('/research/{action}')
     def research(action:str, body:dict, request:Request):
         from execution.research import handle
