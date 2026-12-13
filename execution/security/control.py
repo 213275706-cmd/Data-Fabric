@@ -180,6 +180,9 @@ class Security:
             elif timestamp(contract['expires_at'])<=datetime.now(timezone.utc):reason='合约已到期'
         return grant,reason
     def check(self,gid,plan,actor,purpose,stage):
+        if hasattr(self,'resident_runtime'):
+            from platform_core.residency import guard_plan
+            guard_plan(self.resident_runtime,plan)
         grant,reason=self.assess(gid,plan,actor,purpose)
         decision=self.store.save('decision',new_id('DEC'),{'grant_id':gid,'plan_id':plan['id'],'plan_version':plan['version'],'actor':actor,'purpose':purpose,'stage':stage,'allowed':reason is None,'reason':reason or '本地授权核验通过','scope':'local-demo'},0,actor,'执行点授权核验')
         if reason:raise DomainError(reason,403)

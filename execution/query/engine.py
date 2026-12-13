@@ -347,6 +347,8 @@ class Queries:
         for f in fields:groups.setdefault((f['source_id'],f['table']),[]).append(f)
         sources=[]
         refreshed={}
+        from platform_core.residency import enforce
+        enforce(self.management.store,fields)
         for (sid,table),columns in sorted(groups.items()):
             if sid == LOGICAL_SOURCE:
                 design = logical_record(self, columns)

@@ -150,6 +150,9 @@ class Catalog:
             if not old or old['source_signature'] != signature(prior):
                 continue
             label = field['name'] if old['label'] == prior['name'] else old['label']
+            if old.get('definition_origin')=='semantic_ai' and not old.get('manual_semantics'):
+                old={**old,'status':'review_required','semantic_state':'pending','retry_at':0,
+                     'confirmed_at':None,'confirmed_by':None,'confirmation_note':None}
             saved = self.store.save('field_definition', oid, {**old, 'name':field['name'], 'label':label,
                 'aliases':list(dict.fromkeys([*old.get('aliases', []), prior['name'], field['name']])),
                 'source_signature':signature(field)}, old['version'], reason='同步来源字段改名')

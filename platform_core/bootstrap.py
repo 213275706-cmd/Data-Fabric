@@ -52,6 +52,12 @@ def create_app(control_root=None,start_runtime=True,simulate=None,identity=None)
     runtime.external_governance=ExternalGovernance(runtime)
     from management.catalog.field_changes import FieldChangeMonitor
     runtime.field_changes=FieldChangeMonitor(runtime)
+    from management.catalog.semantic_worker import SemanticWorker
+    runtime.semantic_worker=SemanticWorker(management.store)
+    import threading
+    from api.resident import refresh as refresh_products
+    stop_products=threading.Event()
+    product_worker=threading.Thread(target=refresh_products,args=(runtime,stop_products),daemon=True)
     from management.catalog.imaging import ImagingSources
     runtime.imaging=ImagingSources(runtime,root)
     management.services.plan_reader=runtime.execution
@@ -92,8 +98,12 @@ def create_app(control_root=None,start_runtime=True,simulate=None,identity=None)
                 management.catalog.join_review.start()
                 runtime.field_changes.start()
                 runtime.imaging.start()
+                runtime.semantic_worker.thread.start()
+                product_worker.start()
             yield
         finally:
+            stop_products.set()
+            runtime.semantic_worker.close()
             runtime.imaging.close()
             runtime.field_changes.close()
             runtime.service_discovery.close()
@@ -110,6 +120,7 @@ def create_app(control_root=None,start_runtime=True,simulate=None,identity=None)
     app.state.accounts=AccountStore(root/'security'/'accounts.sqlite3')
     runtime.account_store=app.state.accounts
     runtime.execution.security.accounts=runtime.account_store
+    runtime.execution.security.resident_runtime=runtime
     app.state.identity=identity or LocalDemoIdentity()
     from api.result_downloads import create_router as file_router
     from execution.result_downloads import DOWNLOAD_PREFIX, TOKEN_PATTERN
@@ -177,6 +188,8 @@ def create_app(control_root=None,start_runtime=True,simulate=None,identity=None)
     app.include_router(source_center_router(runtime,app.state.identity))
     from api.portal import create_router as portal_router
     app.include_router(portal_router(runtime,app.state.identity))
+    from api.resident import router as resident_router
+    app.include_router(resident_router(runtime,app.state.identity))
     from api.data_access import create_router as data_access_router
     app.include_router(data_access_router(runtime,app.state.identity))
     from api.topic3_routes import create_router as topic3_router

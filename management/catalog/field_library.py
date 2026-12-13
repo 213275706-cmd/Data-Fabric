@@ -84,10 +84,12 @@ class FieldLibrary:
                     data={'field_id':field['id'],'label':label,'definition':field.get('meaning') or meaning,
                           'aliases':list(dict.fromkeys([label]+aliases.split(','))) if aliases else [label],
                           'unit':unit,'notes':'','basis':'现有目录说明' if field.get('meaning') else '本地演示结构与生成器草案' if known else '新字段，待业务负责人补充定义',
-                          'status':'draft'}
+                          'status':'draft','definition_origin':None if known else 'pending_ai'}
                 else:
-                    data={**old,'status':'retired' if field.get('status')!='active' else 'review_required',
+                    data={**old,'manual_semantics':bool(old.get('manual_semantics') or old.get('change_reason') in ('人工确认字段定义','编辑字段定义，等待确认','更新已发布定义') and old.get('confirmation_note')!='通过来源扫描核对并登记字段定义'),'status':'retired' if field.get('status')!='active' else 'review_required',
                           'confirmed_by':None,'confirmed_at':None,'confirmation_note':None}
+                if old and old.get('definition_origin')=='semantic_ai':
+                    data.update(retry_at=0,semantic_state='pending',semantic_error='')
                 data.update(source_signature=sig,source_id=field.get('source_id'),table=field.get('table'),name=field['name'],data_type=field.get('structure',{}).get('type'))
                 changed.append(self.store.save('field_definition',field['id'],data,old['version'] if old else 0,actor,'发现字段或源结构变更，等待定义确认'))
         return changed
@@ -103,13 +105,16 @@ class FieldLibrary:
             result.append({**row,'status':status})
         return result
 
-    def save(self,oid,body,actor,confirm=False):
+    def save(self,oid,body,actor,confirm=False,*,manual=False):
         with self.store.atomic():
             field=self.store.require('object',oid)
             old=self.store.require('field_definition',oid)
             if field.get('status')!='active' or field.get('kind')!='field':raise DomainError('仅可定义有效字段',409)
             if old.get('source_signature')!=signature(field):raise DomainError('源结构已变更，请同步字段库后重新审核',409)
             data=dict(old)
+            if manual:
+                data.update(manual_semantics=True,definition_origin='admin',semantic_state='manual',
+                            semantic_error='',retry_at=0,semantic_confidence=None)
             if not confirm:
                 for key in ('label','definition','unit','notes','basis'):
                     value=body.get(key,old.get(key,''))

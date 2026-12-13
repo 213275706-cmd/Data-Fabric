@@ -153,25 +153,13 @@ def with_bundle_schema(snapshot, metadata):
 
 def define_bundle_fields(catalog, source_id, actor, *, public=False):
     from execution.security.output_policy import name_classification
-    from management.catalog.field_library import FieldLibrary
-
-    library = FieldLibrary(catalog.store)
     for field in catalog.objects(source_id=source_id, kind='field', status='active'):
-        structure = field['structure']
-        definition = catalog.store.get('field_definition', field['id'])
         if field.get('classification') == '待确认':
             classification = name_classification(field['name']) or ('public' if public else 'sensitive')
             catalog.annotate(field['id'], {'classification': classification,
                 'classification_basis': '公开数据包' if public else '本地数据包来源',
                 'expected_version': field['version']}, actor)
-        if (structure.get('inferred') or not definition or definition.get('definition_origin') == 'admin'
-                or definition['status'] == 'confirmed'):
-            continue
-        saved = library.save(field['id'], {'expected_version': definition['version'], 'label': field['name'],
-            'definition': structure.get('comment') or f'来源字段 {field["name"]}',
-            'unit': structure.get('unit', ''), 'basis': '数据包中声明的字段结构'}, actor)
-        library.save(field['id'], {'expected_version': saved['version'],
-            'confirmation_note': '通过来源扫描核对并登记字段定义'}, actor, confirm=True)
+        # Keep source comments as model context; do not approve raw names.
 
 
 def publish_upload(catalog, filename, payload, *, source_id, name, tables, actor, origin=None,

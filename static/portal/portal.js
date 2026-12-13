@@ -237,7 +237,7 @@ function ask(initial='',initialService='',datasetDraft={}){
     <small id="query-service-status" class="query-service-status" role="status" hidden></small>`:''}
    </div>
    <div class="composer-foot"><small>${enabled?'Enter 换行 · Ctrl / ⌘ + Enter 提交':'当前身份不能新建查询，可返回总览查看已有记录。'}</small>
-    <div class="composer-actions">${voiceControls}<button class="button primary" id="ask-submit" disabled type="submit">生成查询方案 ${icon('send')}</button></div>
+    <div class="composer-actions"><button type="button" id="make-product" class="button small">加工产品</button><button type="button" id="source-calc" class="button small">源端计算</button>${voiceControls}<button class="button primary" id="ask-submit" disabled type="submit">生成查询方案 ${icon('send')}</button></div>
    </div>
    ${enabled?`<div id="ask-voice-feedback"><p id="voice-status" class="voice-status" role="status"></p>
    <button id="voice-local-hints" class="voice-dictation" type="button" hidden>启用本地词汇提示</button>
@@ -273,6 +273,7 @@ function ask(initial='',initialService='',datasetDraft={}){
  function updateSkill(){
   if(!skillSelect)return;
   skillSelect.disabled=!skillsReady||skillTrial;
+  if(skillSelect.value.startsWith('product:')){skillStatus.textContent='按选定加工步骤匹配可用的产品方案，确认后执行。';return}
   const selected=skillOptions.get(skillSelect.value);
   skillStatus.textContent=selected
    ?(skillTrial?'试运行 · ':'')+'v'+selected.version+' · '+selected.description
@@ -285,6 +286,12 @@ function ask(initial='',initialService='',datasetDraft={}){
    if(generation!==routeGeneration)return;
    skillOptions=new Map(data.skills.map(item=>[item.id,skillTrial&&item.id===skillChoice?item.draft:item]).filter(([,item])=>item));
    for(const [id,item] of skillOptions)skillSelect.add(new Option(item.name,id));
+   if(!skillTrial&&!candidate)fetch('/api/portal/resident/product-skills',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.ok?r.json():{}).then(items=>{
+    if(generation!==routeGeneration)return;
+    const group=document.createElement('optgroup');group.label='产品加工';
+    for(const [k,v] of Object.entries(items))group.append(new Option(v,'product:'+k));
+    skillSelect.append(group)
+   }).catch(()=>{});
    if(skillTrial&&!skillOptions.has(skillChoice))return;
    skillSelect.value=skillOptions.has(skillChoice)||skillChoice==='none'?skillChoice:'auto';
    skillsReady=true;
@@ -397,6 +404,9 @@ function ask(initial='',initialService='',datasetDraft={}){
  }
  document.querySelectorAll('.example').forEach(el=>el.onclick=()=>{editor.close();question.value=el.textContent;clearServiceValidation();question.focus();});
  $('#question').onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('#ask-form').requestSubmit();}};
+ const makeProduct=async()=>{const {openProducts}=await import('./weave.js?v=2');await openProducts(question.value.trim(),'products',skillSelect?.value.split(':')[1]||'')};
+ $('#make-product').onclick=makeProduct;
+ $('#source-calc').onclick=async()=>{const {launch}=await import('/static/shared/resident.js?v=1');launch(false,question.value.trim())};
  $('#ask-form').onsubmit=event=>{
   event.preventDefault();
   if(voiceInput&&!voiceInput.readyToSubmit())return;
@@ -410,6 +420,15 @@ function ask(initial='',initialService='',datasetDraft={}){
   if(selectedService&&!toolsById.has(selectedService)){
    showServiceStatus(serviceSelect.disabled?'正在核对所选服务，请稍候。':'原选服务当前不可调用，请重新选择。');
    return;
+  }
+  if(skillSelect?.value.startsWith('product:')){
+   if(selectedService){showServiceStatus('产品加工独立选择输入来源，请先切换到自动选择数据服务。');return}
+   makeProduct();return;
+  }
+  if(!selectedService&&!candidate&&!skillTrial&&(!skillSelect||skillSelect.value==='auto')&&
+    /澄川|city_health|空气质量|空气污染|污染物|气象|PM2[.]?5|门诊负荷|公共健康|呼吸系统就诊|八张表/i.test(text)&&
+    /预测|关联分析|周报|质量报告|科研数据集|数据治理|数据产品|融合/.test(text)){
+    makeProduct();return;
   }
   const capabilityTokens=['【数据范围】','【所需字段】','【字段和规则】','【维度】','【指标及计算方式】'];
   const missing=fixed?[]:[...missingFields(currentTool()),...capabilityTokens.filter(token=>text.includes(token))];

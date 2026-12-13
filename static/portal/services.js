@@ -2,7 +2,7 @@ import {icon} from '/static/shared/icons.js?v=0.1.50';
 
 const main=document.querySelector('#main');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const tabs={available:'可用服务',mine:'我的服务',skills:'Skill'};
+const tabs={available:'可用服务',mine:'我的服务',skills:'Skill',products:'数据产品',tasks:'我的任务'};
 const personalStates={owned:'我创建的',shared:'共享给我'};
 const candidateStates={all:'全部',ready:'可运行',needs_context:'需补充'};
 let directory;
@@ -249,6 +249,7 @@ function renderFilters(){
 
 function renderCards(){
   const host=main.querySelector('#service-cards');
+  if(!host)return;
   const search=normalize(main.querySelector('#service-search').value);
   let items;
   let message;
@@ -302,6 +303,14 @@ function switchView(next,updateUrl=true){
   }
   const panel=main.querySelector('#service-panel');
   panel.setAttribute('aria-labelledby','service-tab-'+view);
+  const products=view==='products'||view==='tasks';
+  main.querySelector('.service-tools').style.display=products?'none':'';
+  if(products){
+    const host=document.createElement('div');panel.replaceChildren(host);
+    const target=view;
+    import('./weave.js?v=2').then(m=>m.mount(host,target)).catch(()=>host.textContent='产品中心加载失败，请刷新。');
+    return;
+  }
   panel.innerHTML=`
     <div id="service-filters" class="service-filters" role="group" aria-label="服务筛选"></div>
     ${view==='available'?`<div id="discovery-status" class="discovery-status"><p role="status">正在读取候选服务…</p></div>

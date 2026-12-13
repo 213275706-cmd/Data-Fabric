@@ -83,3 +83,14 @@ main.addEventListener('submit',async event=>{
   }
 });
 
+
+document.querySelector('#wp-eval')?.addEventListener('click',async e=>{
+ const el=e.currentTarget,target=document.querySelector('#wp-result');el.disabled=true;target.textContent='正在对照模拟基准…';
+ try{
+ const r=await fetch('/api/admin/residency',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({exercise:document.querySelector('#wp-case').value})});
+ const d=await r.json();
+ if(!r.ok)throw Error(d.error||'评测失败');
+ target.textContent=d.missing?'模拟改名后缺失字段 '+d.missing.join('、')+'，空气质量相关产品需要重新匹配。':
+ '总行数 '+d.total+' · 问题行 '+d.bad+' · 检出 '+d.hit+' · 误报 '+d.false_positive+' · 剔除 '+d.excluded+' · 问题行中 PM2.5 与参考一致 '+d.restored_pm+' · 保留行中浓度仍偏差 '+d.remaining_pm;
+ }catch(err){target.textContent=err.message}finally{el.disabled=false}
+});

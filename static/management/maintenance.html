@@ -15,5 +15,9 @@
 <form id="schedule"><label for="daily-time">每日检查时间（上海时间）</label> <input id="daily-time" type="time" name="daily_time" required>
 <button class="mf-button">保存时间</button> <button class="mf-button" type="button" id="run">立即检查</button></form>
 <p id="message" role="status"></p></section>
+<section class="mf-panel"><h2>模拟数据评测</h2>
+<p>仅对本机澄川市空气模拟副本执行只读演练。先检测，再用独立参考值对照。不会修改数据库。</p>
+<select id="wp-case"><option value="original">原始质量</option><option value="fault">每十行模拟一次缺测</option><option value="drift">浓度漂移 +20</option><option value="rename">字段改名影响</option></select>
+<button class="mf-button" type="button" id="wp-eval">开始评测</button><p role="status" id="wp-result"></p></section>
 <section class="mf-panel"><h2>技能维护</h2><p>在用户工作台使用同一管理员账号试运行草稿，完成后填写试运行编号发布。</p><div id="skills"></div></section>
-</div></main></div><script type="module" src="/static/management/maintenance.js?v=2"></script></body></html>
+</div></main></div><script type="module" src="/static/management/maintenance.js?v=3"></script></body></html>

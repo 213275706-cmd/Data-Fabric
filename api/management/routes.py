@@ -189,13 +189,29 @@ def create_router(runtime,identity):
     @router.get('/field-library')
     def fields_list(request:Request):
         user=who(request);require_resource(user,'object')
-        return {'items':[item for item in field_library.items()
+        return {'semantic_worker':runtime.semantic_worker.thread.is_alive(),'items':[item for item in field_library.items()
                          if in_data_scope('field_definition',item,user)]}
 
     @router.post('/field-library/sync')
     def fields_sync(request:Request):
         user=who(request,action='object.annotate')
         return {'changed':len(field_library.sync(user['id']))}
+
+    @router.post('/field-library/enrich')
+    def enrich_fields(request:Request):
+        user=who(request,action='object.annotate')
+        if user.get('level')!=5:raise DomainError('仅管理员可重新生成定义',403)
+        from management.catalog.semantic_worker import eligible
+        queued=0
+        with m.store.atomic():
+            for row in field_library.items():
+                if not in_data_scope('field_definition',row,user):continue
+                if eligible(row) or (row.get('definition_origin')=='semantic_ai' and row['status']=='review_required' and not row.get('manual_semantics')):
+                    m.store.save('field_definition',row['id'],{**row,'retry_at':0,'semantic_state':'retry'},
+                                 row['version'],user['id'],'请求重新理解字段')
+                    queued+=1
+        runtime.semantic_worker.wake.set()
+        return {'queued':queued}
 
     @router.post('/field-library/match')
     async def fields_match(request:Request):
@@ -214,12 +230,12 @@ def create_router(runtime,identity):
     @router.post('/field-library/{oid}/save')
     async def field_save(oid:str,request:Request):
         user=who(request,action='object.annotate')
-        return field_library.save(oid,await request.json(),user['id'])
+        return field_library.save(oid,await request.json(),user['id'],manual=True)
 
     @router.post('/field-library/{oid}/confirm')
     async def field_confirm(oid:str,request:Request):
         user=who(request,action='object.annotate')
-        return field_library.save(oid,await request.json(),user['id'],confirm=True)
+        return field_library.save(oid,await request.json(),user['id'],confirm=True,manual=True)
 
     @router.get('/catalog/export')
     def export(request:Request):

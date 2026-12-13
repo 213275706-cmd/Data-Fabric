@@ -362,6 +362,8 @@ def create_router(runtime, identity):
         if table is None:
             raise DomainError('实时服务尚未完成目录扫描，请检查数据源和 VPN 连接',503)
         require_table_scope(principal,[table])
+        from platform_core.residency import restricted_source
+        if restricted_source(store,source.id):raise DomainError('请通过源端计算执行',403)
         doris.for_table(source.id,alias,[table])
         evidence={'object_kind':'service','object_id':service_id,'object_version':table['version'],
                   'environment':store.environment,'actor':principal['id'],
@@ -370,6 +372,7 @@ def create_router(runtime, identity):
         started=perf_counter()
         try:
             count=source.count(alias)
+            if restricted_source(store,source.id):raise DomainError("策略已变更",403)
             current=user(request)
             if current['id']!=principal['id'] or level_for(current)!=5:
                 raise DomainError('账户权限已变化，未返回服务结果',403)
@@ -407,7 +410,7 @@ def create_router(runtime, identity):
                 if 'discover' not in allowed:continue
                 definition=definitions.get(field['id'],{})
                 fields.append({'permissions':sorted(allowed),'grade':grades.get(field['id'],3),'id':field['id'],'name':field['name'],'label':definition.get('label') or field['name'],
-                    'definition':definition.get('definition',''),'aliases':definition.get('aliases',[]),
+                    'definition':definition.get('definition',''),'aliases':definition.get('aliases',[]) if definition.get('status')=='confirmed' else [],
                     'status':definition.get('status','draft'),
                     'classification':field_classification(field),'type':field.get('structure',{}).get('type','unknown')})
             tables.append({'permissions':sorted(scope.rights(principal,table['id'])),'grade':max((f['grade'] for f in fields),default=3),'id':table['id'],'name':table.get('table') or table['name'],'source':table.get('source_id'),

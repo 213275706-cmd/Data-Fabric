@@ -1,4 +1,5 @@
 import {init,$,esc,message} from './ui.js?v=0.1.28';
+$('#source-policy').onclick=async()=>{const {launch}=await import('/static/shared/resident.js?v=1');launch(true)};
 const desk=$('#desk'), dialog=$('#grade-dialog');
 const tabs={home:'总览',resources:'资源授权',accounts:'账号授权',requests:'权限审批',templates:'权限模板',rules:'授权记录',audit:'操作审计'};
 let data,tab='home',account='',index={},query='',page=0;

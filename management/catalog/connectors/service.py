@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 from management.catalog.connectors.files import discover_files
 from management.catalog.connectors.rest import discover_rest
 from management.catalog.connectors.sql import DRIVERS, SQLSource
+from platform_core.residency import restricted_source
 from management.catalog.service import SOURCE_SCOPE
 from management.catalog.source_uploads import _make_snapshot, observed_rows, refresh_public_query
 from management.catalog.source_changes import config_minutes, content_key
@@ -328,7 +329,7 @@ class ConnectedSources:
         if type(publish_all) is not bool or (publish_all and set(selected) != discovered['tables'].keys()):
             raise DomainError('自动发布新增表时须先选择本次发现的全部数据表')
         audited = (SQLSource(endpoint, config).observe({name:discovered['tables'][name] for name in selected},
-                                                       content_key(self.store)) if config['kind'] in DRIVERS else None)
+                                                       content_key(self.store)) if config['kind'] in DRIVERS and not restricted_source(self.store,source_id) else None)
         minutes = config_minutes(body['refresh_minutes']) if 'refresh_minutes' in body else interval * 60
         registration = {'source_id':source_id, 'name':name, MANAGED:config['kind'], 'selected_assets':selected,
                         'connector': 'managed_sql' if physical is None else 'sqlite', 'refresh_hours':interval,
@@ -415,19 +416,12 @@ class ConnectedSources:
 
         default = classification if classification in ('internal','public','sensitive','health') else 'sensitive'
         for field in self.catalog.objects(source_id=source_id, kind='field', status='active'):
-            row = self.store.require('field_definition', field['id'])
             if field.get('classification') in (None, '待确认'):
                 kind = name_classification(field['name']) or default
                 self.catalog.annotate(field['id'], {'classification':kind, 'classification_basis':'数据源接入配置',
                                                      'expected_version':field['version']}, actor)
-            if row['status'] == 'confirmed' or row.get('definition_origin') == 'admin':
-                continue
-            structure = field['structure']
-            description = structure.get('comment') or f'来源字段 {field["name"]}，数据类型 {structure["type"]}。'
-            self.store.save('field_definition', field['id'], {**row, 'label':field['name'],
-                'definition':description, 'basis':'发布时扫描的源结构及字段说明', 'definition_origin':'connector',
-                'status':'confirmed','confirmed_by':actor,'confirmed_at':now(),'confirmation_note':'自动登记来源字段定义'},
-                row['version'], actor, '自动登记来源字段定义')
+            # FieldLibrary.sync already registered this field. The semantic worker
+            # enriches it after commit; discovery alone cannot approve a definition.
 
     def status(self, source_id, state, *, observed=None, error=None, extra=None):
         with self.store.atomic():
@@ -476,7 +470,7 @@ class ConnectedSources:
             audited = None
             if config['kind'] in DRIVERS:
                 sql = SQLSource(endpoint, config)
-                if for_query:
+                if for_query or restricted_source(self.store,source_id):
                     sql.verify_readable(discovered['tables'])
                 else:
                     audited = sql.observe(discovered['tables'], content_key(self.store))

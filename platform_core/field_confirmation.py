@@ -18,7 +18,7 @@ def confirm_current_demo_fields(runtime, marker):
         for field in store.list('object'):
             if field.get('kind') != 'field' or field.get('status') != 'active':
                 continue
-            if field.get('source_id','').startswith('doris-'):
+            if field.get('source_id','').startswith('doris-') or (store.get('source',field.get('source_id')) or {}).get('managed_connector'):
                 continue
             current = store.require('object', field['id'])
             classification = current.get('classification')
@@ -32,7 +32,7 @@ def confirm_current_demo_fields(runtime, marker):
                     'classification_basis': '平台方一次性确认当前演示数据字段分类'},
                     current['version'], 'demo-platform', '一次性确认当前演示字段分类')
             definition = store.get('field_definition', field['id'])
-            if not definition:
+            if not definition or definition.get('definition_origin') in ('pending_ai','semantic_ai','admin'):
                 continue
             updated = {**definition,
                 'label': definition.get('label') or field.get('name', ''),

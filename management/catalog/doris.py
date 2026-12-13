@@ -345,7 +345,8 @@ class DorisSources:
                 if catalog.source_removed(source.id):
                     return
                 snapshot = source.snapshot(hidden_tables=catalog.hidden_tables(source.id))
-                observed = source.observe(snapshot['tables'], content_key(self.store)) if audit else None
+                from platform_core.residency import restricted_source
+                observed = source.observe(snapshot['tables'], content_key(self.store)) if audit and not restricted_source(self.store,source.id) else None
             except DomainError as exc:
                 catalog.record_scan(source.id, {'status': 'failed', 'error': str(exc)})
                 return

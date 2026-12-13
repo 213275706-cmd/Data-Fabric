@@ -192,6 +192,8 @@ def verified_admin(runtime,user):
 
 
 def plan_rights(runtime,user,plan,action=None):
+    from platform_core.residency import guard_plan
+    guard_plan(runtime,plan,action)
     from platform_core.access import level_for
     if level_for(user)==5:return ALL.copy()
     scope=current(runtime)

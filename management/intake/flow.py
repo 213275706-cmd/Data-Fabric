@@ -86,6 +86,9 @@ class IntakeFlow:
                 'columns':row.get('columns') or structure.get('columns',[])})
         for candidate in candidates:
             definition=definitions.get(candidate['id'])
+            if definition and definition['status']!='confirmed':
+                candidate.update(definition_status=definition['status'],definition_version=definition['version'])
+                continue
             if definition:
                 candidate.update(meaning=definition['definition'],field_label=definition['label'],
                     aliases=definition.get('aliases',[]),unit=definition.get('unit',''),
