@@ -1,4 +1,4 @@
-import {ready,headers,bindRole,enterPage,readable,allowed,currentAccess,showAccess} from '/static/shared/access.js?v=0.1.28';
+import {ready,headers,bindRole,enterPage,readable,allowed,currentAccess,showAccess} from '/static/shared/access.js?v=0.1.104';
 import {managementRule,presentation,pageResource,buttonState,paginationState} from '/static/shared/access-model.js?v=0.1.28';
 import {record as renderRecord} from '/static/platform/common.js?v=0.1.28';
 export const $=s=>document.querySelector(s);

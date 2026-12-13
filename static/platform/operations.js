@@ -1,4 +1,4 @@
-import {enterPage,allowed,readable} from '/static/shared/access.js?v=0.1.28';
+import {enterPage,allowed,readable} from '/static/shared/access.js?v=0.1.104';
 import {$,api,element,link,button,table,record,status} from './common.js?v=0.1.28';
 import {permissionRoles,roleGuidance,permissionSections} from '/static/shared/permission-guide.js?v=0.1.28';
 import {dashboardRoles,dashboardPrinciples,dashboardVisualRules} from '/static/shared/dashboard-guide.js?v=0.1.28';

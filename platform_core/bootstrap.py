@@ -121,6 +121,8 @@ def create_app(control_root=None,start_runtime=True,simulate=None,identity=None)
         from platform_core.resource_acl import state
         state.set({'runtime':runtime})
         path=request.url.path
+        if path.startswith('/static/'):
+            path=path.lower()
         test_client=bool(request.client and request.client.host=='testclient')
         if download_network is not None and not test_client:
             try:
@@ -133,9 +135,12 @@ def create_app(control_root=None,start_runtime=True,simulate=None,identity=None)
                 if not peer or peer not in download_network or not file_request:
                     return JSONResponse({'error':'此地址仅接收局域网扫码下载'}, status_code=403,
                                         headers={'Cache-Control':'no-store'})
-        public_api=path in ('/api/health','/api/auth/login','/api/auth/register','/api/auth/logout','/api/auth/password','/api/auth/session')
+        from platform_core.workspaces import session_user
+        if path.startswith('/static/') and ('\\' in path or any(part in ('.','..','') or part.endswith((' ','.')) or ':' in part for part in path[1:].split('/'))):
+            return JSONResponse({'error':'无效路径'}, status_code=404)
+        public_api=path in ('/api/admin/auth/login','/api/admin/auth/logout','/api/admin/auth/session','/api/admin/auth/password','/api/health','/api/auth/login','/api/auth/register','/api/auth/logout','/api/auth/password','/api/auth/session')
         if not test_client and not public_api:
-            user=app.state.accounts.principal(request.cookies.get('mf_session'))
+            user=session_user(request)
             if path.startswith('/api/') and not user:
                 return JSONResponse({'error':'请先登录平台'},status_code=401,headers={'Cache-Control':'no-store'})
             is_page=platform_routes.is_workspace_page(path)
@@ -148,18 +153,6 @@ def create_app(control_root=None,start_runtime=True,simulate=None,identity=None)
                                         status_code=303,headers={'Cache-Control':'no-store'})
             if user and user.get('must_change_password') and path.startswith('/api/'):
                 return JSONResponse({'error':'首次登录后请先修改临时密码'},status_code=403,headers={'Cache-Control':'no-store'})
-            if user and int(user.get('level',1))<5:
-                if path.startswith(('/static/management/','/static/platform/')) and path.endswith('.html') or path=='/admin' or path.startswith('/admin/'):
-                    return RedirectResponse('/user',status_code=303)
-                legacy_private=path.startswith(('/api/external/','/api/patients','/api/search','/api/query/',
-                    '/api/services/','/api/data-services','/api/circulation/','/api/tasks','/api/security/'))
-                legacy_private = legacy_private or path in {
-                    '/api/overview', '/api/events', '/api/stream', '/api/cockpit',
-                    '/api/medical-overview', '/api/orchestrator',
-                } or path.startswith(('/api/discovery/', '/api/rules/'))
-                if legacy_private:
-                    return JSONResponse({'error':'当前账户等级不能访问该旧版接口；请使用权限范围内的工作台查询。'},
-                                        status_code=403,headers={'Cache-Control':'no-store'})
         return await call_next(request)
     from execution.security.legacy_guard import install
     install(app)

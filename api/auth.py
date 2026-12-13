@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from platform_core.access import account_permission
 from platform_core.storage import DomainError
 
-COOKIE = 'mf_session'
+from platform_core.workspaces import admin_route, cookie, session_user
 
 
 def _same_origin(request):
@@ -27,7 +27,7 @@ def _admin(request):
 
 
 def _set_cookie(response, request, token):
-    response.set_cookie(COOKIE, token, httponly=True, secure=request.url.scheme == 'https',
+    response.set_cookie(cookie(request), token, httponly=True, secure=request.url.scheme == 'https',
                         samesite='lax', path='/', max_age=12 * 60 * 60)
     response.headers['Cache-Control'] = 'no-store'
 
@@ -57,6 +57,7 @@ def create_router():
         _set_cookie(response, request, token)
         return response
 
+    @router.post('/api/admin/auth/login')
     @router.post('/api/auth/login')
     async def login(request: Request):
         _same_origin(request)
@@ -67,11 +68,12 @@ def create_router():
         if not isinstance(body, dict):
             raise DomainError('请填写账号和密码')
         ip = request.client.host if request.client else 'local'
-        token, user = request.app.state.accounts.authenticate(body.get('username'), body.get('password'), ip)
+        token, user = request.app.state.accounts.authenticate(body.get('username'), body.get('password'), ip, admin=admin_route(request.url.path))
         response = JSONResponse({'principal': user, 'permission': account_permission(user)})
         _set_cookie(response, request, token)
         return response
 
+    @router.get('/api/admin/auth/session')
     @router.get('/api/auth/session')
     def session(request: Request):
         user = _principal(request)
@@ -79,18 +81,20 @@ def create_router():
         response.headers['Cache-Control'] = 'no-store'
         return response
 
+    @router.post('/api/admin/auth/logout')
     @router.post('/api/auth/logout')
     def logout(request: Request):
         _same_origin(request)
-        token = request.cookies.get(COOKIE)
-        user = request.app.state.accounts.principal(token)
-        request.app.state.accounts.revoke_session(token,
+        token = request.cookies.get(cookie(request))
+        user = session_user(request)
+        request.app.state.accounts.revoke_session(token, admin=admin_route(request.url.path),
             actor=(user or {}).get('username'), actor_level=(user or {}).get('level'))
         response = JSONResponse({'ok': True})
-        response.delete_cookie(COOKIE, path='/', httponly=True, samesite='lax')
+        response.delete_cookie(cookie(request), path='/', httponly=True, samesite='lax')
         response.headers['Cache-Control'] = 'no-store'
         return response
 
+    @router.post('/api/admin/auth/password')
     @router.post('/api/auth/password')
     async def change_password(request: Request):
         _same_origin(request)
@@ -110,7 +114,7 @@ def create_router():
         request.app.state.accounts.change_password(user['username'], password,
             actor=user['username'], actor_level=user['level'])
         token, updated = request.app.state.accounts.authenticate(user['username'], password,
-            request.client.host if request.client else 'local')
+            request.client.host if request.client else 'local', admin=admin_route(request.url.path))
         response = JSONResponse({'principal': updated, 'permission': account_permission(updated)})
         _set_cookie(response, request, token)
         return response

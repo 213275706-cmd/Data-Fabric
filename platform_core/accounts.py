@@ -27,6 +27,12 @@ def _password_hash(password, salt):
     return hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, PASSWORD_ITERATIONS)
 
 
+def _session_digest(token, admin):
+    # Retain existing user sessions while isolating the admin token namespace.
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    return 'admin:' + digest if admin else digest
+
+
 class AccountStore:
     """SQLite-backed accounts; only a hash of each session token is persisted."""
     def __init__(self, path):
@@ -192,7 +198,7 @@ class AccountStore:
         if not isinstance(password, str) or not 10 <= len(password) <= 128:
             raise DomainError('密码须为10至128个字符')
 
-    def authenticate(self, username, password, remote_key='local'):
+    def authenticate(self, username, password, remote_key='local', *, admin=False):
         username = self.validate_username(username)
         self.check_login_rate(username, remote_key)
         valid = False
@@ -202,13 +208,15 @@ class AccountStore:
             row = con.execute('SELECT * FROM accounts WHERE username=?', (username,)).fetchone()
             valid = bool(row and row['enabled'] and isinstance(password, str)
                          and hmac.compare_digest(_password_hash(password, row['salt']), row['password_hash']))
+            if valid and admin and int(row['level']) != 5:
+                raise DomainError('只有5级管理员可以登录管理后台', 403)
             if valid:
                 con.execute('DELETE FROM login_failures WHERE key IN (?,?)', (username, remote_key))
                 con.execute('UPDATE accounts SET last_login=? WHERE username=?', (now(), username))
                 token = secrets.token_urlsafe(32)
                 expires = (datetime.now(timezone.utc) + timedelta(hours=SESSION_HOURS)).isoformat()
                 con.execute('INSERT INTO sessions(token_hash,username,created_at,expires_at) VALUES(?,?,?,?)',
-                            (hashlib.sha256(token.encode()).hexdigest(), username, now(), expires))
+                            (_session_digest(token, admin), username, now(), expires))
                 principal = self._principal(row)
                 self._audit(con, 'login.succeeded', username, int(row['level']), username,
                             {'remote': remote_key})
@@ -258,15 +266,15 @@ class AccountStore:
                 'enabled': bool(row['enabled']), 'must_change_password': bool(row['must_change_password']),
                 'demo': True}
 
-    def principal(self, token):
+    def principal(self, token, *, admin=False):
         if not token or len(token) > 256:
             return None
-        digest = hashlib.sha256(token.encode()).hexdigest()
+        digest = _session_digest(token, admin)
         with self.lock, self.connection() as con:
             row = con.execute('SELECT a.* FROM sessions s JOIN accounts a ON a.username=s.username '
                               'WHERE s.token_hash=? AND s.expires_at>? AND a.enabled=1',
                               (digest, datetime.now(timezone.utc).isoformat())).fetchone()
-            if not row:
+            if not row or (admin and int(row['level']) != 5):
                 con.execute('DELETE FROM sessions WHERE token_hash=?', (digest,))
                 return None
             return self._principal(row)
@@ -279,14 +287,14 @@ class AccountStore:
             row = con.execute(query,(username,)).fetchone()
         return self._principal(row) if row else None
 
-    def revoke_session(self, token, actor=None, actor_level=None):
+    def revoke_session(self, token, actor=None, actor_level=None, *, admin=False):
         if not token:
             return
         with self.lock, self.connection() as con:
             row = con.execute('SELECT username FROM sessions WHERE token_hash=?',
-                              (hashlib.sha256(token.encode()).hexdigest(),)).fetchone()
+                              (_session_digest(token, admin),)).fetchone()
             con.execute('DELETE FROM sessions WHERE token_hash=?',
-                        (hashlib.sha256(token.encode()).hexdigest(),))
+                        (_session_digest(token, admin),))
             if row:
                 self._audit(con, 'logout', actor or row['username'], actor_level,
                             row['username'], {})
@@ -395,7 +403,7 @@ class AccountStore:
                 changes.update(old_enabled=bool(row['enabled']), new_enabled=next_enabled)
             if changes:
                 self._audit(con, 'account.updated', actor, actor_level, username, changes)
-            if not next_enabled:
+            if not next_enabled or next_level != row['level']:
                 con.execute('DELETE FROM sessions WHERE username=?', (username,))
             result = con.execute('SELECT username,display_name,level,enabled,must_change_password,created_at,last_login FROM accounts WHERE username=?',
                                  (username,)).fetchone()

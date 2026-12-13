@@ -443,10 +443,16 @@ def create_router(runtime, identity):
                   if level_for(principal) == 5 or source['source_id'] in visible_sources]
         return {'field_changes': changes, 'field_change_status': {**status, 'failed_sources': failed}}
 
+    @router.get('/maintenance/status')
+    def maintenance_status(request:Request):
+        skill_admin(request)
+        return runtime.service_discovery.status()
+
+    @router.get('/maintenance/skills')
     @router.get('/skills')
     def list_skills(request:Request):
         principal=user(request,'demand.understand')
-        can_manage=level_for(principal)==5
+        can_manage=level_for(principal)==5 and '/maintenance/' in request.url.path
         return {'skills':skills.definitions(store,can_manage),'can_manage':can_manage}
 
     def skill_admin(request):
@@ -949,7 +955,7 @@ def create_router(runtime, identity):
         runtime.service_discovery.reconcile_distributions(snapshot)
         runtime.service_discovery.reconcile_imaging_preview(snapshot)
         runtime.service_discovery.reconcile_parameter_templates(snapshot,tools)
-        can_manage=principal.get('role')=='platform'
+        can_manage=False
         cards=[card for row in store.list(discovery.CANDIDATE)
                if (card:=discovery.candidate_card(row,snapshot,allowed,tools,can_review_all=can_manage))]
         from management.catalog.grading import catalog_rows, ROUTES

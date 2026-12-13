@@ -741,7 +741,7 @@ function skillPlan(f){
    ${typeof elapsed==='number'?`<p>执行耗时 ${elapsed>=1000?(elapsed/1000).toFixed(2)+' 秒':elapsed+' 毫秒'}</p>`:''}
    </details>`:''}
   ${f.skill.trial&&researchSkillIds.has(f.skill.id)&&f.state==='query_completed'
-    ?`<p><a href="/user/services?view=skills&amp;skill=${encodeURIComponent(f.skill.id)}&amp;tested=${encodeURIComponent(f.id)}">返回发布该草稿</a></p>`:''}</div>`;
+    ?`<p><a href="/user/services?view=skills">返回技能列表</a> · 草稿试运行编号 ${esc(f.id)}</p>`:''}</div>`;
 }
 
 function renderFlow(){

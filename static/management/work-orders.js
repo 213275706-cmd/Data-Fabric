@@ -1,4 +1,4 @@
-import {enterPage,currentAccess,readable,allowed} from '/static/shared/access.js?v=0.1.28';
+import {enterPage,currentAccess,readable,allowed} from '/static/shared/access.js?v=0.1.104';
 import {$,api,element,link,button,table,status} from '/static/platform/common.js?v=0.1.28';
 import {label,modeNames,attention,filterOrders,recordUrl,orderedTimeline,messagePayload} from './work-order-model.js';
 

@@ -1,4 +1,4 @@
-import {ready} from '/static/shared/access.js?v=0.1.45';
+import {ready} from '/static/shared/access.js?v=0.1.104';
 const $=selector=>document.querySelector(selector);
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const levelNames={1:'1级 · 查询使用者',2:'2级 · 范围分析者',3:'3级 · 科研用户',4:'4级 · 高级用户',5:'5级 · 平台管理员'};

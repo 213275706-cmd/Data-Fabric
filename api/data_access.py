@@ -262,11 +262,12 @@ def create_router(runtime,identity):
             raise DomainError('请提供有效的数据令牌',401)
         return reply(use(runtime,hashlib.sha256(auth[7:].encode()).hexdigest(),body))
 
+    @router.post('/api/admin/data-access/{action}')
     @router.post('/api/portal/data-access/{action}')
     def access(action:str,request:Request,body:dict):
         who=identity.principal(request)
         require_action(who,'delivery.read')
-        admin=level_for(who)==5 and who.get('role')=='platform'
+        admin=level_for(who)==5 and who.get('role')=='platform' and (action!='revoke' or request.url.path.startswith('/api/admin/'))
         oid=body.get('id')
         if action=='issue':
             with runtime.execution.lock,store.lock:

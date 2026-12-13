@@ -5,7 +5,7 @@ const date=t=>new Date(t).toLocaleString('zh-CN',{hour12:false});
 const btn=(a,text)=>`<button class="mf-button" data-a="${a}">${text}</button>`;
 const grade=n=>`<b class="g g${n}">L${n} ${esc(data.labels[n])}</b>`;
 async function call(action,body={}){
- const r=await fetch('/api/portal/data-access/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const r=await fetch('/api/admin/data-access/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const v=await r.json();if(!r.ok)throw Error(v.error||'操作失败');return v;
 }
 async function load(){

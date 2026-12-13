@@ -51,6 +51,7 @@ def create_router(runtime):
         data = runtime.cockpit_api()
         return JSONResponse({key: data[key] for key in ('dept_distribution', 'top_diags', 'sources')}, headers={'Cache-Control': 'no-store'})
 
+    @router.get('/api/admin/access')
     @router.get('/api/access')
     def access(request: Request):
         from platform_core.access import access_snapshot

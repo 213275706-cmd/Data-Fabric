@@ -1,4 +1,4 @@
-import {enterPage, readable, currentAccess, allowed} from '/static/shared/access.js?v=0.1.45';
+import {enterPage, readable, currentAccess, allowed} from '/static/shared/access.js?v=0.1.104';
 import {icon} from '/static/shared/icons.js';
 import {notifyFieldChanges} from '/static/shared/field-change-updates.js?v=1';
 

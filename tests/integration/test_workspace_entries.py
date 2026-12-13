@@ -48,7 +48,6 @@ class WorkspaceEntriesTest(unittest.TestCase):
         for page, text in (
             ('/user', '正在载入工作空间'),
             ('/user/services', '正在载入服务目录'),
-            ('/admin', '最近需求'),
             ('/showcase', '四个课题'),
         ):
             with self.subTest(page=page):
@@ -62,8 +61,47 @@ class WorkspaceEntriesTest(unittest.TestCase):
         self.assertNotIn('管理入口', services.text)
         self.assertNotIn('账户权限', services.text)
         self.assertEqual(self.client.get('/api/portal/services').status_code, 200)
-        self.assertEqual(self.client.get('/static/portal/accounts.html').headers['location'], '/admin/accounts')
-        self.assertEqual(self.client.get('/api/accounts').status_code, 403)
+        for path in ('/admin','/admin/accounts','/static/portal/accounts.html','/static/execution/index.html'):
+            self.assertTrue(self.client.get(path).headers['location'].startswith('/admin/login?'))
+        self.assertEqual(self.client.get('/api/accounts').status_code, 401)
         self.assertEqual(self.client.get('/api/report/topic3/ai/providers').status_code,
                          self.client.get('/api/portal/ai/providers').status_code)
         self.assertEqual(self.client.post('/api/portal/queries/missing/result', json={}).status_code, 404)
+
+    def test_independent_workspace_credentials(self):
+        accounts = self.app.state.accounts
+        client = self.client
+        password = 'local-test-secret-061'
+        def login(name, admin=False):
+            url = '/api/admin/auth/login' if admin else '/api/auth/login'
+            return client.post(url, json={'username':name, 'password':password})
+        for level in range(1, 6):
+            name = 'entry_test_' + str(level)
+            accounts.register_account(name, password, name, name)
+            accounts.update_account(name, level=level)
+            if level < 5:
+                self.assertEqual(login(name, True).status_code, 403)
+        self.assertEqual(login(name).status_code, 200)
+        client.cookies.set('mf_admin_session', client.cookies['mf_session'],domain='testserver.local',path='/')
+        for url in ('/api/admin/access','/api/accounts','/api/management/items/demand'):
+            self.assertEqual(client.get(url).status_code, 401)
+        for path in ('permissions/center','data-access/center','service-discovery/run','skills/example/publish'):
+            self.assertEqual(client.post('/api/portal/'+path,json={}).status_code,401)
+        self.assertEqual(login('entry_test_1').status_code,200)
+        self.assertEqual(login(name,True).status_code,200)
+        self.assertEqual(client.get('/admin').status_code,200)
+        self.assertEqual(client.get('/api/accounts').status_code,200)
+        self.assertEqual(client.get('/api/admin/access').json()['principal']['level'],5)
+        self.assertEqual(client.get('/api/access').json()['principal']['level'],1)
+        self.assertEqual(client.get('/api/portal/maintenance/skills').status_code,200)
+        self.assertEqual(client.get('/api/portal/maintenance/status').status_code,200)
+        client.post('/api/admin/auth/logout')
+        self.assertEqual(client.get('/admin').status_code,303)
+        self.assertEqual(client.get('/user').status_code,200)
+        self.assertEqual(login(name,True).status_code,200)
+        client.post('/api/auth/logout')
+        self.assertEqual(client.get('/user').status_code,303)
+        self.assertEqual(client.get('/admin').status_code,200)
+        accounts.update_account(name,level=4)
+        self.assertEqual(client.get('/admin').status_code,303)
+        self.assertEqual(client.get('/api/accounts').status_code,401)

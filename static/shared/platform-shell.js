@@ -13,8 +13,8 @@
  const path=location.pathname;
  const sidebar=document.querySelector('.mf-sidebar');if(!sidebar)return;
  const intakeDock=document.querySelector('#intake-flow-dock');
- const access=await import('/static/shared/access.js?v=0.1.45');
- const {visibleNavigation}=await import('/static/shared/access-model.js?v=0.1.47');
+ const access=await import('/static/shared/access.js?v=0.1.104');
+ const {visibleNavigation}=await import('/static/shared/access-model.js?v=0.1.48');
  const {icon}=await import('/static/shared/icons.js');
  access.bindRole();
  sidebar.replaceChildren();sidebar.classList.add('platform-sidebar');sidebar.setAttribute('aria-label','平台导航');
@@ -65,7 +65,7 @@
  if(intakeDock)sidebar.append(intakeDock);
  const foot=document.createElement('div');foot.className='platform-sidebar-foot';
  const demoBadge=document.createElement('span');demoBadge.className='platform-demo-badge';demoBadge.textContent='管理工作区';
- const demoCopy=document.createElement('small');demoCopy.textContent='数据资产 · 需求交付 · 安全治理';
+ const demoCopy=document.createElement('small');demoCopy.textContent=permissions.principal.display_name+' · 5级管理员';
  if(permissions.principal?.can_manage_accounts){
   const accounts=navLink('账户权限','/admin/accounts','account');
   accounts.className='platform-user-entry';
@@ -75,7 +75,7 @@
  const logout=document.createElement('button');
  logout.type='button';logout.className='mf-button mf-button-secondary';logout.textContent='退出登录';
  logout.onclick=async()=>{
-  try{await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'});}
+  try{await fetch('/api/admin/auth/logout',{method:'POST',credentials:'same-origin'});}
   finally{location.replace('/admin/login');}
  };
  foot.append(demoBadge,demoCopy,logout);sidebar.append(foot);
@@ -86,7 +86,7 @@
   if(current.pathname==='/static/platform/patients.html')current.pathname='/static/platform/query.html';
   const demandTabs=new Set(['plan','workflow','view','job','trigger','delivery']);
   const currentExecutionTab=current.pathname==='/static/execution/index.html'?(current.searchParams.get('tab')||'plan'):null;
-  sidebar.querySelectorAll('nav a').forEach(a=>{
+  sidebar.querySelectorAll('nav a, .platform-nav-root, .platform-user-entry').forEach(a=>{
    const u=new URL(a.href);
    const samePath=u.pathname===current.pathname||(current.pathname==='/'&&u.pathname==='/static/index.html');
    const uTab=u.searchParams.get('tab')||'plan';
@@ -120,25 +120,6 @@
  if(content&&source){
   const context=document.createElement('p');context.className='management-status';
   context.textContent='当前资源：'+source+'。新建表单已带入来源信息，请补充业务定义。';content.prepend(context);
- }
- if(content&&(path==='/static/management/intake.html'||path==='/static/execution/index.html')&&!document.querySelector('.access-denied')){
-  const steps=document.createElement('nav');steps.className='platform-journey';steps.setAttribute('aria-label','业务流程');
-  for(const [label,href,key] of [['接入与目录','/static/platform/resources.html','object'],['需求受理','/static/management/intake.html','demand'],['方案与执行','/static/execution/index.html?tab=plan','plan'],['结果交付','/static/execution/index.html?tab=delivery','delivery'],['治理反馈','/static/management/reconciliation.html','case']])if(access.readable(key))steps.append(navLink(label,href,key));
-  content.prepend(steps);
- }
-
- const topbar=document.querySelector('.mf-topbar');
- if(topbar){
-  topbar.classList.add('demo-topbar');
-  const roleLabel=topbar.querySelector('label');
-  if(roleLabel){
-   const select=roleLabel.querySelector('select');
-   roleLabel.classList.add('demo-role-pill');
-   roleLabel.replaceChildren();
-   const roleCaption=document.createElement('span');roleCaption.textContent='演示身份';
-   roleLabel.append(roleCaption);
-   if(select){select.setAttribute('aria-label','演示身份');roleLabel.append(select);}
-  }
  }
  const dashboardRefresh=document.querySelector('#dashboard-refresh');
  if(dashboardRefresh)dashboardRefresh.classList.add('mf-button-secondary');

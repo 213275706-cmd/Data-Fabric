@@ -18,7 +18,7 @@ export async function permissions(context={}){
   data=await call('mine');items=Object.fromEntries(data.resources.map(r=>[r.id,r]));requests=data.requests.slice().reverse();
  }
  function list(){
-  main.innerHTML='<b>A'+data.level+' · '+(data.level===5?'管理员拥有全部平台资源权限':'按资源核验使用范围')+'</b><p>'+(data.level<5?'<button class="primary" data-apply>申请权限</button>':'<a href="/static/management/permissions.html" target="_blank">打开数据权限中心</a>')+' <button data-grants>令牌与专项申请</button></p><h3>我的申请</h3>'+
+  main.innerHTML='<b>A'+data.level+' · '+(data.level===5?'管理员拥有全部平台资源权限':'按资源核验使用范围')+'</b><p>'+(data.level<5?'<button class="primary" data-apply>申请权限</button>':'')+' <button data-grants>令牌与专项申请</button></p><h3>我的申请</h3>'+
   (requests.map((r,i)=>'<article><b>'+esc(r.expired?'已过期':r.status)+'</b> · '+esc(r.reason)+'<small>'+esc((r.approved||r.resources).map(k=>items[k]?.name||'当前不可见').join('、'))+' · '+esc(labels(r.actions||r.requested))+' · '+esc(r.reply||'等待管理员处理')+(r.status==='已批准'?' · '+esc(date(r.expires)):'')+'</small>'+(r.status==='已批准'&&!r.expired&&(r.flow||r.draft)?'<button data-resume="'+i+'">继续原查询</button>':'')+(r.status==='已批准'?'<button data-renew="'+i+'">申请续期</button>':'')+'</article>').join('')||'暂无申请')+
   '<h3>个人授权</h3>'+data.rules.map(r=>'<article>'+esc(items[r.resource]?.name)+' · '+esc(labels(r.actions))+' · '+esc(date(r.expires))+'</article>').join('')+
   '<h3>可发现资源</h3><input type="search" placeholder="搜索数据源、表、字段"><div id="resources"></div>';

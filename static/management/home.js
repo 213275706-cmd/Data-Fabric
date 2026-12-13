@@ -1,16 +1,11 @@
-import {currentAccess, enterPage, readable} from '/static/shared/access.js?v=0.1.45';
+import {currentAccess, enterPage, readable} from '/static/shared/access.js?v=0.1.104';
 
 const tools = [
- ['驾驶舱总览','运行统计、状态与证据','/static/management/cockpit.html','overview'],
- ['数据源管理','连接、预览和发布数据源','/admin/data-sources','source'],
- ['资源目录','查看数据源及其逻辑表','/static/platform/resources.html','object'],
- ['字段库','维护字段定义及分类','/static/management/field-library.html','object'],
- ['需求受理','澄清规格、处理申请与审批','/static/management/intake.html','demand'],
- ['协作工单','跟踪需求和服务使用进度','/static/management/work-orders.html','work_order'],
- ['执行与交付','管理方案、任务与交付','/static/execution/index.html?tab=plan','plan'],
- ['运行证据','核查任务执行记录','/static/execution/index.html?tab=run','run'],
- ['风险监测','查看安全风险与授权核验','/static/platform/security.html','risk'],
- ['偏差校准','定位异常并跟踪校准结果','/static/management/reconciliation.html','case']
+ ['数据源管理','连接、扫描和发布逻辑表','/admin/data-sources','source'],
+ ['字段库','维护字段定义和分类','/static/management/field-library.html','object'],
+ ['数据权限中心','审批申请、配置数据访问范围','/static/management/permissions.html','object'],
+ ['数据分级中心','复核等级、管理专项使用','/static/management/grading.html','object'],
+ ['服务目录与发布','维护可供用户调用的服务','/static/management/services.html','service']
 ];
 
 function entry(title, note, href) {

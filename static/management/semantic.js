@@ -1,4 +1,4 @@
-import {allowed} from '/static/shared/access.js?v=0.1.28';
+import {allowed} from '/static/shared/access.js?v=0.1.104';
 import {element,table,button} from '/static/platform/common.js?v=0.1.28';
 import {api,action,list,need,show,form,edit,history,init,$,tabs} from './ui.js?v=0.1.28';
 async function main(){

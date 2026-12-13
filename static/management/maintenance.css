@@ -1,0 +1,25 @@
+#maintenance {container-type:inline-size}
+#maintenance .mf-panel {padding:22px 24px;margin:18px 0}
+#maintenance h2 {font-size:19px;margin:0 0 10px}
+#maintenance p,#skills small {color:#556c7e;font-size:14px;line-height:1.7;margin:0}
+#schedule,.skill-head {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#schedule {margin:14px 0 10px}
+#maintenance input,#maintenance textarea {box-sizing:border-box;border:1px solid #c9d8e3;border-radius:8px;padding:9px 12px;font:inherit;background:white;color:#18344a}
+#maintenance #run {background:#116cad;color:white;border-color:#116cad}
+#skills {margin-top:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+#skills article {display:flow-root;position:relative;padding:19px;border:1px solid #dce5ed;border-radius:12px;overflow-wrap:anywhere}
+.skill-head {justify-content:space-between;margin-bottom:9px}
+.skill-head h3 {font-size:17px;margin:0}
+.skill-head span {font-size:12px;color:#096857;background:#e5f6f1;padding:4px 10px;border-radius:20px}
+#skills .service-summary {min-height:3.4em}
+#skills .actions {position:absolute;right:19px;margin-top:14px}
+#skills summary {cursor:pointer;width:fit-content;color:#12659c;line-height:40px;margin-top:14px}
+#skills form {clear:both;padding-top:14px;margin:12px 0;border-top:1px solid #e3ebf1}
+#skills input,#skills textarea {display:block;width:100%;margin:6px 0 14px;resize:vertical}
+#skills details {display:flow-root}
+#skills article:has(details[open]) {border-color:#85b6db}
+@container (max-width:780px) {
+ #skills {grid-template-columns:minmax(0,1fr)}
+ #maintenance .mf-panel {padding:16px}
+ #skills .service-summary {min-height:0}
+}

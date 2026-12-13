@@ -1,4 +1,4 @@
-import {loginURL} from './workspaces.js?v=0.1.45';
+import {loginURL,workspaceFor} from './workspaces.js?v=0.1.104';
 import {actionAllowed,canRead,level,pageResource,roleNames} from './access-model.js?v=0.1.45';
 export {actionAllowed,canRead,level,pageResource,roleNames};
 let snapshot={principal:null,resources:{},actions:{}},pending;
@@ -11,7 +11,7 @@ function redirectLogin(){
 }
 export function ready(){
  if(!pending)pending=(async()=>{
-  const response=await fetch('/api/access',{credentials:'same-origin',cache:'no-store'});
+  const response=await fetch(workspaceFor(location.pathname)==='admin'?'/api/admin/access':'/api/access',{credentials:'same-origin',cache:'no-store'});
   let result={};try{result=await response.json();}catch{}
   if(response.status===401){redirectLogin();throw Error('请先登录平台');}
   if(!response.ok||!result.principal||!result.resources||!result.actions)throw Error(result.error||'无法加载账户权限');

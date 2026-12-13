@@ -12,7 +12,7 @@ def install(app):
             # Authentication entry points must reach their own handlers before
             # an authenticated principal exists. The account gate and auth
             # router enforce the correct public/session rules for each route.
-            if path in {'/api/auth/login', '/api/auth/register', '/api/auth/logout', '/api/health'}:
+            if path in {'/api/admin/auth/login', '/api/admin/auth/logout', '/api/auth/login', '/api/auth/register', '/api/auth/logout', '/api/health'}:
                 return await call_next(request)
             try:
                 user=app.state.identity.principal(request);request.state.principal=user

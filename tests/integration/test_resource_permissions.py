@@ -20,6 +20,9 @@ class PermissionsTest(unittest.TestCase):
         a.update_account(name,level=level)
         token,user=a.authenticate(name,'Example-Password-123!')
         client=TestClient(self.app,client=('127.0.0.1',2020),cookies={'mf_session':token})
+        if level==5:
+            admin_token,_=a.authenticate(name,'Example-Password-123!',admin=True)
+            client.cookies.set('mf_admin_session',admin_token)
         self.addCleanup(client.close)
         return client,user
 
@@ -47,8 +50,8 @@ class PermissionsTest(unittest.TestCase):
         for n in (2,3,4):
             c,u=self.login(n)
             self.assertEqual(u['role'],'requester')
-            self.assertEqual(c.post(self.root+'center',json={}).status_code,403)
-            self.assertEqual(c.post('/api/portal/data-access/center',json={}).status_code,403)
+            self.assertEqual(c.post(self.root+'center',json={}).status_code,401)
+            self.assertEqual(c.post('/api/portal/data-access/center',json={}).status_code,401)
             self.assertEqual(c.post(self.root+'notice',json={}).json()['level'],n)
         self.assertEqual(member.get('/api/portal/catalog').json()['tables'],[])
         def run(client,action,**args):
@@ -64,7 +67,7 @@ class PermissionsTest(unittest.TestCase):
         actions=['discover','overview','view','download']
         req=run(member,'apply',resources=[table],actions=actions,days=3,reason='科研')
         decision=dict(**req,version=1,resources=[table],actions=actions[:-1],approve=True,days=2,reason='同意限时查看')
-        self.assertEqual(member.post(self.root+'review',json=decision).status_code,403)
+        self.assertEqual(member.post(self.root+'review',json=decision).status_code,401)
         run(admin,'review',**decision)
         self.assertEqual(Scope(self.runtime).rights(user,field),set(actions[:-1]))
         run(admin,'rule',resource=field,subject='user:tester1',actions=['view'],mode='deny',reason='禁止查看')

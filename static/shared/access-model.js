@@ -1,40 +1,24 @@
 /* Pure presentation rules. The server remains authoritative for every request. */
 export const roleNames={platform:'平台方 / 数据服务中心',provider:'供给方 / 医院数据中心',requester:'需求方 / 临床研究中心',auditor:'审计方 / 数据合规岗'};
 export const navigationGroups=[
- ['工作台',[['驾驶舱总览','/static/management/cockpit.html','overview']]],
+ ['工作台',[['管理总览','/admin','overview']]],
  ['数据资产',[
    ['数据源管理','/admin/data-sources','source'],
-   ['外部数据接入','/static/platform/connections.html','connection'],
    ['资源目录','/static/platform/resources.html','object'],
-   ['元数据维护','/static/management/catalog.html','object'],
-   ['数据权限中心','/static/management/permissions.html','object'],
-   ['数据分级中心','/static/management/grading.html','object'],
    ['字段库','/static/management/field-library.html','object'],
-   ['概念映射','/static/management/semantic.html','concept'],
-   ['语义图谱','/static/platform/graph.html','concept'],
-   ['查询中心','/static/platform/query.html','view']
- ]],
- ['需求与交付',[
-   ['协作工单','/static/management/work-orders.html','work_order'],
-   ['需求受理','/static/management/intake.html','demand'],
+   ['服务设置与技能','/static/management/maintenance.html','service'],
    ['服务目录与发布','/static/management/services.html','service'],
-   ['执行与交付','/static/execution/index.html?tab=plan','plan']
  ]],
  ['安全与治理',[
-   ['访问授权','/static/execution/index.html?tab=grant','grant'],
-   ['授权检验','/static/execution/index.html?tab=decision','decision'],
-   ['运行证据','/static/execution/index.html?tab=run','run'],
-   ['偏差校准','/static/management/reconciliation.html','case'],
-   ['评价复测','/static/management/feedback.html','feedback'],
+   ['数据权限中心','/static/management/permissions.html','object'],
+   ['数据分级中心','/static/management/grading.html','object'],
    ['风险监测','/static/platform/security.html','risk'],
-   ['合作约定','/static/execution/contracts.html','contract'],
-   ['设施管理','/static/execution/facilities.html','facility']
  ]],
- ['运行与设置',[
-   ['元数据事件','/static/platform/events.html','event'],
-   ['自动化规则','/static/platform/rules.html','rule'],
-   ['平台说明','/static/platform/about.html','about']
- ]]
+ ['需求与交付',[
+   ['需求受理','/static/management/intake.html','demand'],
+   ['执行与交付','/static/execution/index.html?tab=plan','plan'],
+   ['运行证据','/static/execution/index.html?tab=run','run'],
+ ]],
 ];
 const pageResources={permissions:'object',grading:'object','data-sources':'source','field-library':'object','work-orders':'work_order','intake':'demand','services':'service','catalog':'object','semantic':'concept','reconciliation':'case','feedback':'feedback','connections':'connection','resources':'object','graph':'concept','query':'view','patients':'patient','events':'event','rules':'rule','security':'risk','about':'about','workspace':'overview','contracts':'contract','facilities':'facility'};
 export function level(snapshot,resource){const value=snapshot?.resources?.[resource];return ['read','write'].includes(value)?value:'none';}

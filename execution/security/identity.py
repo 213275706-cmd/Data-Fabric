@@ -1,5 +1,6 @@
 """Cookie-session identity boundary for the LAN demo platform."""
 from fastapi import Request
+from platform_core.workspaces import session_user
 from platform_core.access import account_permission
 from platform_core.storage import DomainError
 
@@ -25,7 +26,7 @@ class LocalDemoIdentity:
         if origin and origin != str(request.base_url).rstrip('/'):
             raise DomainError('不接受其他站点发起的管理请求', 403)
         accounts = getattr(request.app.state, 'accounts', None)
-        principal = accounts.principal(request.cookies.get('mf_session')) if accounts else None
+        principal = session_user(request) if accounts else None
         if not principal:
             raise DomainError('请先登录平台', 401)
         return {**principal, **account_permission(principal), 'demo': True}

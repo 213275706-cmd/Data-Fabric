@@ -1,4 +1,4 @@
-import {workspaceFor,workspaceReturn} from '/static/shared/workspaces.js?v=0.1.101';
+import {workspaceFor,workspaceReturn} from '/static/shared/workspaces.js?v=0.1.104';
 const $=selector=>document.querySelector(selector);
 const query=new URLSearchParams(location.search);
 const loginForm=$('#login-form'),registerForm=$('#register-form'),changeForm=$('#change-form');
@@ -22,6 +22,7 @@ if(area!=='user'){
 let account='';
 
 async function request(path,body){
+ if(area==='admin')path=path.replace('/api/auth/','/api/admin/auth/');
  const response=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',
   headers:body?{'Content-Type':'application/json'}:{Accept:'application/json'},...(body?{body:JSON.stringify(body)}:{})});
  let data={};try{data=await response.json();}catch{}
@@ -33,7 +34,13 @@ function changeMode(username){
 }
 function registerMode(){loginForm.hidden=true;changeForm.hidden=true;$('#login-switch').hidden=true;registerForm.hidden=false;$('#register-switch').hidden=false;$('#register-display-name').focus();}
 function loginMode(){registerForm.hidden=true;changeForm.hidden=true;$('#register-switch').hidden=true;loginForm.hidden=false;$('#login-switch').hidden=area!=='user';$('#username').focus();}
-function go(){location.replace(returnTo);}
+async function go(){
+ if(area==='admin'){
+  const access=await request('/api/admin/access');
+  if(access.principal?.level!==5)throw Error('请使用5级管理员账号登录。');
+ }
+ location.replace(returnTo);
+}
 
 $('#show-register').addEventListener('click',registerMode);
 $('#show-login').addEventListener('click',loginMode);
@@ -44,7 +51,7 @@ loginForm.addEventListener('submit',async event=>{
  try{
   const result=await request('/api/auth/login',{username:$('#username').value.trim(),password:$('#password').value});
   account=result.principal.username;$('#password').value='';
-  if(result.principal.must_change_password)changeMode(account);else go();
+  if(result.principal.must_change_password)changeMode(account);else await go();
  }catch(cause){error.textContent=cause.message;button.disabled=false;}
 });
 
@@ -68,13 +75,16 @@ changeForm.addEventListener('submit',async event=>{
  if(password.length<10){error.textContent='新密码至少需要10个字符。';return;}
  if(password!==confirmation){error.textContent='两次输入的新密码不一致。';return;}
  const button=changeForm.querySelector('button');button.disabled=true;
- try{await request('/api/auth/password',{new_password:password,confirm_password:confirmation});go();}
+ try{await request('/api/auth/password',{new_password:password,confirm_password:confirmation});await go();}
  catch(cause){error.textContent=cause.message;button.disabled=false;}
 });
 
-request('/api/auth/session').then(result=>{
+request('/api/auth/session').then(async result=>{
  const principal=result.principal;
- if(principal.must_change_password)changeMode(principal.username);else go();
+ if(principal.must_change_password)return changeMode(principal.username);
+ // A rejected destination must not bounce straight back to itself.
+ if(area==='admin'&&query.has('return'))return;
+ await go();
 }).catch(()=>{
  if(query.get('change'))$('#login-error').textContent='临时密码已失效，请使用管理员重新发放的密码登录。';
 });

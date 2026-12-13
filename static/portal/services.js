@@ -151,27 +151,12 @@ async function loadDiscovery() {
       ||data.can_run!==discoveryData?.can_run;
     discoveryData=data;
     const checking=['queued','running'].includes(data.phase);
-    const stamp=iso=>iso?new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',
-      hour:'2-digit',minute:'2-digit'}).format(new Date(iso)):'—';
     const statusKey=JSON.stringify([data.message,data.last_success_at,data.next_check_at,
       data.can_manage,data.daily_time,checking]);
     if(host.dataset.snapshot!==statusKey){
-      const open=host.querySelector('details')?.open;
-      const timeInput=host.querySelector('[name=daily_time]');
-      const editTime=timeInput&&timeInput.value!==timeInput.defaultValue?timeInput.value:null;
       host.innerHTML=`
       <p class="discovery-summary" role="status">${esc(data.message)}</p>
-      ${data.can_manage?`<details class="discovery-settings" ${open?'open':''}>
-        <summary data-press-feedback><span class="qj-hover-label">检查设置</span></summary>
-        <p>上次成功检查 ${esc(stamp(data.last_success_at))} · 下次计划检查 ${esc(stamp(data.next_check_at))}（上海时间）</p>
-        <form id="discovery-schedule">
-          <label>每日检查时间 <input class="field-input" type="time" name="daily_time" value="${esc(data.daily_time)}" required></label>
-          <button class="button small" type="submit">保存时间</button>
-        </form>
-        <button id="run-service-discovery" class="button small" type="button" ${checking?'disabled':''}>${checking?'检查中…':'立即检查'}</button>
-      </details>`:''}`;
-      const newTime=host.querySelector('[name=daily_time]');
-      if(editTime!==null&&newTime)newTime.value=editTime;
+      `;
       host.dataset.snapshot=statusKey;
     }
     if(candidatesChanged){
@@ -187,20 +172,6 @@ async function loadDiscovery() {
   }
 }
 
-async function discoveryAction(button,path,body) {
-  const status=main.querySelector('#discovery-error');
-  button.disabled=true;
-  status.hidden=true;
-  try{
-    await portalRequest(path,body);
-    if(view==='available')await loadDiscovery();
-  }catch(error){
-    status.textContent=error.message;
-    status.hidden=false;
-  }finally{
-    button.disabled=false;
-  }
-}
 main.addEventListener('click', event => {
   const tab=event.target.closest('[data-view]');
   if(tab){switchView(tab.dataset.view);return;}
@@ -219,8 +190,6 @@ main.addEventListener('click', event => {
     if(service)showCustomService(service,action.dataset.mode==='edit');
   }
   if(event.target.closest('#reload-service-discovery'))loadDiscovery();
-  const scan=event.target.closest('#run-service-discovery');
-  if(scan)discoveryAction(scan,'service-discovery/run',{});
 
 });
 main.addEventListener('input',event=>{
@@ -239,14 +208,6 @@ main.addEventListener('keydown',event=>{
   switchView(keys[next]);
   main.querySelector('#service-tab-'+keys[next]).focus();
 });
-main.addEventListener('submit',event=>{
-  const form=event.target;
-  if(form.id!=='discovery-schedule')return;
-  event.preventDefault();
-  discoveryAction(form.querySelector('button'),'service-discovery/schedule',
-    {daily_time:new FormData(form).get('daily_time')});
-});
-
 const normalize=value=>String(value??'').normalize('NFKC').trim().toLowerCase();
 
 function updateFilterState(){
@@ -256,29 +217,12 @@ function updateFilterState(){
 }
 
 function skillCard(item){
-  const draft=item.draft;
   const href='/user?page=ask&skill='+encodeURIComponent(item.id);
-  const params=new URLSearchParams(location.search);
-  const tested=params.get('skill')===item.id?(params.get('tested')||''):'';
   return `<article class="service-card"><h2>${esc(item.name)}</h2>
     <p class="service-summary">${esc(item.description)}</p><p>已发布 · v${esc(item.version)}</p>
     ${item.source?`<small>SkillHub · ${esc(item.source.coordinate)} · ${esc(item.source.version)}</small>`:''}
     <div class="actions"><a class="button small" href="${href}">开始查询</a></div>
-    ${skillDirectory.can_manage?`<details class="details" ${tested?'open':''}><summary>维护 Skill</summary>
-      <form data-skill-draft="${esc(item.id)}" data-revision="${esc(item.revision)}">
-        <label>名称<input class="field-input" name="name" value="${esc(draft?.name??item.name)}" maxlength="60" required></label>
-        <label>说明<textarea class="field-input" name="description" rows="2" maxlength="160" required>${esc(draft?.description??item.description)}</textarea></label>
-        <label>运行指引<textarea class="field-input" name="instructions" rows="5" maxlength="1600" required>${esc(draft?.instructions??item.instructions)}</textarea></label>
-        <button class="button small" type="submit">保存草稿</button>
-      </form>
-      ${draft?`<p>草稿 v${esc(draft.version)}</p>
-        <a class="button small" href="${href}&amp;skill_trial=1">试运行草稿</a>
-        <form data-skill-publish="${esc(item.id)}" data-revision="${esc(item.revision)}">
-          <label>已完成的试运行编号<input class="field-input" name="flow_id" value="${esc(tested)}" required></label>
-          <button class="button primary small" type="submit">发布草稿</button>
-        </form>`:''}
-      <p class="skill-editor-message" role="status"></p>
-    </details>`:''}</article>`;
+    </article>`;
 }
 
 async function loadSkills(){
@@ -289,38 +233,6 @@ async function loadSkills(){
   }
   if(view==='skills')renderCards();
 }
-
-main.addEventListener('submit',async event=>{
-  const form=event.target;
-  const id=form.dataset.skillDraft||form.dataset.skillPublish;
-  if(!id)return;
-  event.preventDefault();
-  const button=form.querySelector('button');
-  const details=form.closest('details');
-  const message=details.querySelector('.skill-editor-message');
-  for(const action of details.querySelectorAll('button'))action.disabled=true;
-  message.textContent='保存中…';
-  try{
-    const mode=form.dataset.skillDraft?'draft':'publish';
-    await portalRequest('skills/'+encodeURIComponent(id)+'/'+mode,{
-      ...Object.fromEntries(new FormData(form)),expected_version:Number(form.dataset.revision)});
-    if(mode==='publish'){
-      const url=new URL(location.href);
-      url.searchParams.delete('tested');
-      history.replaceState(null,'',url);
-    }
-    await loadSkills();
-    const updated=main.querySelector(`[data-skill-draft="${CSS.escape(id)}"]`)?.closest('details');
-    if(updated){
-      updated.open=true;
-      updated.querySelector('.skill-editor-message').textContent=mode==='draft'?'已保存，可开始试运行。':'试运行版本已发布。';
-    }
-  }catch(error){
-    message.textContent=error.message;
-  }finally{
-    if(button.isConnected)for(const action of details.querySelectorAll('button'))action.disabled=false;
-  }
-});
 
 function renderFilters(){
   const host=main.querySelector('#service-filters');

@@ -1,4 +1,4 @@
-import {enterPage,currentAccess,denyPage} from '/static/shared/access.js?v=0.1.28';
+import {enterPage,currentAccess,denyPage} from '/static/shared/access.js?v=0.1.104';
 import {api,element,table,link,status} from './common.js?v=0.1.28';
 if(await enterPage('overview')){
  if(currentAccess().principal.role!=='platform')denyPage('医疗数据统计目前仅对平台方开放，请通过自己的需求和授权结果查看数据。');

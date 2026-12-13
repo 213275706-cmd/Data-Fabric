@@ -1,0 +1,85 @@
+import {enterPage} from '/static/shared/access.js?v=0.1.104';
+const main=document.querySelector('#skills'),schedule=document.querySelector('#schedule'),message=document.querySelector('#message');
+const esc=value=>{const node=document.createElement('span');node.textContent=value??'';return node.innerHTML.replaceAll('"','&quot;')};
+let skillDirectory;
+async function portalRequest(path,body){
+ const res=await fetch('/api/portal/'+path,{cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+ const data=await res.json();
+ if(!res.ok)throw Error(data.error||'操作未完成');
+ return data;
+}
+async function loadSkills(){
+ skillDirectory=await portalRequest('maintenance/skills');
+ main.innerHTML=skillDirectory.skills.map(skillCard).join('');
+}
+async function check(action,body){
+ try{
+ const status=await portalRequest(action,body);
+ schedule.elements.daily_time.value=status.daily_time;
+ message.textContent=status.message||'检查设置已更新';
+ }catch(error){message.textContent=error.message}
+}
+schedule.onsubmit=e=>{e.preventDefault();check('service-discovery/schedule',Object.fromEntries(new FormData(schedule)))};
+document.querySelector('#run').onclick=()=>check('service-discovery/run',{});
+if(await enterPage('service')){
+ check('maintenance/status');
+ loadSkills().catch(error=>main.textContent=error.message);
+}
+function skillCard(item){
+  const draft=item.draft;
+  const href='/user?page=ask&skill='+encodeURIComponent(item.id);
+  const params=new URLSearchParams(location.search);
+  const tested=params.get('skill')===item.id?(params.get('tested')||''):'';
+  return `<article class="service-card"><div class="skill-head"><h3>${esc(item.name)}</h3><span>已发布 · v${esc(item.version)}</span></div>
+    <p class="service-summary">${esc(item.description)}</p>
+    ${item.source?`<small>SkillHub · ${esc(item.source.coordinate)} · ${esc(item.source.version)}</small>`:''}
+    <div class="actions"><a class="mf-button small" target="_blank" rel="noopener" href="${href}">开始查询</a></div>
+    ${skillDirectory.can_manage?`<details class="details" ${tested?'open':''}><summary>编辑技能</summary>
+      <form data-skill-draft="${esc(item.id)}" data-revision="${esc(item.revision)}">
+        <label>名称<input name="name" value="${esc(draft?.name??item.name)}" maxlength="60" required></label>
+        <label>说明<textarea name="description" rows="2" maxlength="160" required>${esc(draft?.description??item.description)}</textarea></label>
+        <label>运行指引<textarea name="instructions" rows="5" maxlength="1600" required>${esc(draft?.instructions??item.instructions)}</textarea></label>
+        <button class="mf-button small" type="submit">保存草稿</button>
+      </form>
+      ${draft?`<p>草稿 v${esc(draft.version)}</p>
+        <a class="mf-button small" target="_blank" rel="noopener" href="${href}&amp;skill_trial=1">试运行草稿</a>
+        <form data-skill-publish="${esc(item.id)}" data-revision="${esc(item.revision)}">
+          <label>已完成的试运行编号<input name="flow_id" value="${esc(tested)}" required></label>
+          <button class="mf-button primary small" type="submit">发布草稿</button>
+        </form>`:''}
+      <p class="skill-editor-message" role="status"></p>
+    </details>`:''}</article>`;
+}
+
+main.addEventListener('submit',async event=>{
+  const form=event.target;
+  const id=form.dataset.skillDraft||form.dataset.skillPublish;
+  if(!id)return;
+  event.preventDefault();
+  const button=form.querySelector('button');
+  const details=form.closest('details');
+  const message=details.querySelector('.skill-editor-message');
+  for(const action of details.querySelectorAll('button'))action.disabled=true;
+  message.textContent='保存中…';
+  try{
+    const mode=form.dataset.skillDraft?'draft':'publish';
+    await portalRequest('skills/'+encodeURIComponent(id)+'/'+mode,{
+      ...Object.fromEntries(new FormData(form)),expected_version:Number(form.dataset.revision)});
+    if(mode==='publish'){
+      const url=new URL(location.href);
+      url.searchParams.delete('tested');
+      history.replaceState(null,'',url);
+    }
+    await loadSkills();
+    const updated=main.querySelector(`[data-skill-draft="${CSS.escape(id)}"]`)?.closest('details');
+    if(updated){
+      updated.open=true;
+      updated.querySelector('.skill-editor-message').textContent=mode==='draft'?'已保存，可开始试运行。':'试运行版本已发布。';
+    }
+  }catch(error){
+    message.textContent=error.message;
+  }finally{
+    if(button.isConnected)for(const action of details.querySelectorAll('button'))action.disabled=false;
+  }
+});
+

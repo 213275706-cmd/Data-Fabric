@@ -1,5 +1,5 @@
 import {executionLabels as labels,executionActions as actionRules,visibleExecutionTabs} from '/static/shared/access-model.js?v=0.1.28';
-import {enterPage,headers,allowed,readable,currentAccess,showAccess} from '/static/shared/access.js?v=0.1.28';
+import {enterPage,headers,allowed,readable,currentAccess,showAccess} from '/static/shared/access.js?v=0.1.104';
 import {action,form,show as showJson,$,esc} from '/static/management/ui.js?v=0.1.28';
 import {record as renderRecord} from '/static/platform/common.js?v=0.1.28';
 async function main(){
