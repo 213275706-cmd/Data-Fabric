@@ -162,13 +162,13 @@ async function home(gen){
     <button type="button" class="qj-motion-toggle" data-qj-pause data-press-feedback><span class="qj-hover-label">暂停波纹</span></button></div>
   </section>
   <section class="entry-grid" aria-label="开始查询">
-   <a class="entry ai qj-motion-card" data-qj-motion href="?page=ask" aria-labelledby="home-ask-title" aria-describedby="home-ask-summary">
-    <div class="qj-card-copy"><span class="tiny-label qj-card-en" lang="en">Natural language</span>
-     <h2 class="qj-card-title" id="home-ask-title">用自然语言提问</h2><p class="qj-card-body" id="home-ask-summary">描述你想了解的内容，让 AI 帮你找到数据。</p></div>
+   <a class="entry ai qj-motion-card" data-qj-motion href="?page=ask" aria-labelledby="home-ask-title">
+    <div class="qj-card-copy"><h2 class="qj-card-title" id="home-ask-title">用自然语言提问</h2>
+     <span class="tiny-label qj-card-en" lang="en">Natural language</span></div>
     <span class="arrow qj-card-arrow" aria-hidden="true">↗</span>
    </a>
-   <a class="entry" href="?page=query" aria-labelledby="home-query-title" aria-describedby="home-query-summary">
-    <div><span class="tiny-label" lang="en">Query builder</span><h2 id="home-query-title">自主构建查询</h2><p id="home-query-summary">选择数据、字段与条件，掌握每一步。</p></div>
+   <a class="entry" href="?page=query" aria-labelledby="home-query-title">
+    <div><h2 id="home-query-title">自主构建查询</h2><span class="tiny-label" lang="en">Query builder</span></div>
     <span class="arrow" aria-hidden="true">↗</span>
    </a>
   </section>
